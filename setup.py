@@ -58,9 +58,10 @@ def replace(path, data):
              (0o600 if path.name == LOCAL else 0o755 if path.suffix == ".py" else 0o644))
     os.replace(tmp.name, path)
 
-def main(update=False):
+def main(update=False, archive=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("project", type=Path)
+    if archive is None:
+        parser.add_argument("project", type=Path)
     parser.add_argument("--apply", action="store_true", help="Write the previewed changes")
     parser.add_argument("--diff", action="store_true", help="Include text diffs of changed managed files")
     if not update:
@@ -96,8 +97,11 @@ def main(update=False):
             "Разрешить чтение локальных журналов чатов для статистики и напоминаний? [да/Нет] "))
         args.tracking = answer.strip().casefold() in ("y", "yes", "так", "да")
 
-    root = args.project.expanduser().resolve()
-    if root == KIT or KIT in root.parents or root in KIT.parents or root in (Path.home(), Path("/")):
+    root = archive.parent if archive else args.project.expanduser().resolve()
+    installer_paths = {KIT, archive} if archive else set()
+    if archive and KIT.parent != root:
+        parser.error("Unexpected installer location")
+    if root == KIT or KIT in root.parents or (not archive and root in KIT.parents) or root in (Path.home(), Path("/")):
         parser.error("Choose a separate project directory")
     initialized = (root / ".git").exists()
     if initialized:
@@ -108,7 +112,7 @@ def main(update=False):
         gitdir = Path(git(root, "rev-parse", "--absolute-git-dir"))
         common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
     else:
-        if (root.exists() and any(root.iterdir())) or any((p / ".git").exists() for p in root.parents):
+        if (root.exists() and any(p not in installer_paths for p in root.iterdir())) or any((p / ".git").exists() for p in root.parents):
             parser.error("Use an empty directory or initialize and review a separate Git repo first")
         gitdir = common = root / ".git"
     state = target(root, MANIFEST)
@@ -205,7 +209,7 @@ def main(update=False):
         parser.error("No writes. Review local changes or collisions: " + ", ".join(conflicts))
     if not changes:
         print("Already current")
-        return
+        return args.apply
     if not args.apply:
         print(say("Preview only. Repeat with --apply after review.",
                   "Це попередній перегляд. Після перевірки повторіть команду з --apply.",
@@ -217,7 +221,7 @@ def main(update=False):
         workflow.closed(root)
     if not initialized:
         root.mkdir(parents=True, exist_ok=True)
-        if any(root.iterdir()):
+        if any(p not in installer_paths for p in root.iterdir()):
             parser.error("Target changed during preview")
         git(root, "init", "-b", "main")
     lock = common / "gamekit-writer"
@@ -232,6 +236,7 @@ def main(update=False):
             "файлов обновлено. Проверьте git status. Изменения не зафиксированы и не отправлены."))
     finally:
         lock.rmdir()
+    return True
 
 if __name__ == "__main__":
     try:

@@ -1,5 +1,9 @@
 # Release history
 
+## 1.4.0
+
+Run the release ZIP from the game folder. After the workspace, tool tests and managed files pass verification, setup removes the ZIP and its temporary installer folder. Failed verification keeps both for retry.
+
 ## 1.3.0
 
 Preview a token warning once in the current Codex or Claude Code chat when local tracking is enabled. Codex session-end and interrupt hooks now use the supported three-second timeout.

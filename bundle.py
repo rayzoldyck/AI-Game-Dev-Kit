@@ -11,7 +11,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parent
 INDEX = "release-manifest.json"
 FILES = """
-README.md INSTALL.md CHANGELOG.md VERSION setup.py update.py bundle.py
+README.md INSTALL.md CHANGELOG.md VERSION __main__.py setup.py update.py bundle.py
 Core/AGENTS.md Core/CLAUDE.md Core/AUDIT.md Core/BUGFIX.md Core/TESTING.md Core/MODELS.md Core/HANDOVER.md
 Templates/PROJECT.md Templates/STATUS.md Templates/MILESTONES.md Templates/DECISIONS.md
 Templates/CHANGELOG.md Templates/CHANGELOG-tuning.md Templates/ai-content-log.md
@@ -58,8 +58,10 @@ def main():
         parser.error("Invalid version")
     prefix = f"AI-Game-Dev-Kit-{version}/"
     with zipfile.ZipFile(args.destination, "x") as out:
-        for name, content in sorted(data.items()):
-            entry = zipfile.ZipInfo(prefix + name)
+        entries = {prefix + name: content for name, content in data.items()}
+        entries["__main__.py"] = data["__main__.py"]
+        for name, content in sorted(entries.items()):
+            entry = zipfile.ZipInfo(name)
             entry.create_system = 3
             mode = 0o755 if content.startswith(b"#!") else 0o644
             entry.external_attr = (stat.S_IFREG | mode) << 16

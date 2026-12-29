@@ -109,15 +109,83 @@ class InstallTests(unittest.TestCase):
         self.tool("Tools/workflow.py","release","--session","first")
         self.assertEqual(len(list(vault.glob("*.md"))),1)
 
+    def project_zip(self):
+        self.project.mkdir(exist_ok=True)
+        name = "AI-Game-Dev-Kit-" + (KIT / "VERSION").read_text().strip() + ".zip"
+        archive = self.project / name
+        self.cmd(sys.executable, "-B", "bundle.py", archive)
+        return archive
+
+    def zip_install(self, archive, *args, ok=True):
+        return self.tool("-I", archive.name, *args, ok=ok)
+
+    def test_project_zip_preview_then_verified_cleanup(self):
+        archive = self.project_zip()
+        self.zip_install(archive)
+        stage, = self.project.glob(".gamekit-install-*")
+        self.assertFalse((self.project / ".git").exists())
+        self.assertTrue(archive.is_file())
+        self.assertIn("Installation verified", self.zip_install(archive, "--apply"))
+        self.assertFalse(archive.exists())
+        self.assertFalse(stage.exists())
+        self.assertTrue((self.project / ".gamekit/managed.json").is_file())
+
+    def test_project_zip_failed_verification_and_retry(self):
+        self.cmd("git", "init", "-b", "main", self.project)
+        archive = self.project_zip()
+        notes = self.project / "PROJECT.md"
+        notes.write_text("My existing game")
+        tools = self.project / "Tools"
+        tools.mkdir()
+        fail = tools / "test_project.py"
+        fail.write_text("raise RuntimeError('verification fixture')\n")
+        self.zip_install(archive, "--apply", ok=False)
+        stage, = self.project.glob(".gamekit-install-*")
+        self.assertTrue(archive.is_file())
+        fail.write_text("")
+        self.zip_install(archive, "--apply")
+        self.assertFalse(stage.exists())
+        self.assertFalse(archive.exists())
+        self.assertEqual(notes.read_text(), "My existing game")
+        self.assertTrue(fail.exists())
+
+    def test_project_zip_interrupted_verification_preserves_installer(self):
+        self.cmd("git", "init", "-b", "main", self.project)
+        archive = self.project_zip()
+        tools = self.project / "Tools"
+        tools.mkdir()
+        interrupt = tools / "test_interrupt.py"
+        interrupt.write_text("raise KeyboardInterrupt()\n")
+        self.zip_install(archive, "--apply", ok=False)
+        stage, = self.project.glob(".gamekit-install-*")
+        self.assertTrue(archive.is_file())
+        self.assertTrue((stage / "setup.py").is_file())
+        interrupt.write_text("")
+        self.zip_install(archive, "--apply")
+        self.assertFalse(archive.exists())
+
+    def test_project_zip_interrupted_before_apply_and_extra_files(self):
+        archive = self.project_zip()
+        self.zip_install(archive, "--guided", ok=False)  # EOF at the first question.
+        stage, = self.project.glob(".gamekit-install-*")
+        extra = stage / "my-notes.txt"
+        extra.write_text("keep")
+        self.zip_install(archive, "--apply", ok=False)
+        self.assertTrue(archive.is_file())
+        self.assertEqual(extra.read_text(), "keep")
+        extra.unlink()
+        self.zip_install(archive, "--apply")
+        self.assertFalse(stage.exists())
+
     def test_packaging(self):
         archive = self.root / "bundle.zip"
         self.cmd(sys.executable,"-B","bundle.py",archive)
         with zipfile.ZipFile(archive) as z:
-            self.assertEqual({Path(*Path(p).parts[1:]).as_posix() for p in z.namelist()},
+            self.assertEqual({Path(*Path(p).parts[1:]).as_posix() for p in z.namelist() if p != "__main__.py"},
                              set(bundle.FILES) | {bundle.INDEX})
             self.assertIsNone(z.testzip())
             z.extractall(self.root / "expanded")
-        extracted, = (self.root / "expanded").iterdir()
+        extracted, = (p for p in (self.root / "expanded").iterdir() if p.is_dir())
         self.install("--guided","--apply",stdin="1\nshareable\nn\n",cwd=extracted)
         self.assertTrue((self.project / "AGENTS.md").is_file())
         (extracted / "README.md").write_text("unreviewed")
@@ -129,7 +197,7 @@ class InstallTests(unittest.TestCase):
         self.cmd(sys.executable, "-B", "bundle.py", archive)
         with zipfile.ZipFile(archive) as z:
             z.extractall(self.root / "expanded")
-        kit, = (self.root / "expanded").iterdir()
+        kit, = (p for p in (self.root / "expanded").iterdir() if p.is_dir())
         self.install("--profile", "personal", "--apply", cwd=kit)
         project = str(self.project)
         self.env["CLAUDE_PROJECT_DIR"] = project

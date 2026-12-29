@@ -13,24 +13,18 @@ Open PowerShell on Windows or Terminal on macOS or Linux. Run `git --version` an
 
 If either command is missing or too old, install [Python](https://www.python.org/downloads/) or [Git](https://git-scm.com/downloads), reopen the terminal and check again.
 
-## 2. Open the extracted kit
+## 2. Put the ZIP in the game folder
 
-Download the versioned ZIP under **Assets** on the [latest release](https://github.com/rayzoldyck/AI-Game-Dev-Kit/releases/latest) and extract it. Open a terminal in the folder containing `setup.py`. Keep the kit and game folders separate. The commands below assume this layout:
+Download `AI-Game-Dev-Kit-1.4.0.zip` from the [release assets](https://github.com/rayzoldyck/AI-Game-Dev-Kit/releases/tag/v1.4.0). Leave it zipped. Open a terminal in the folder that contains it. For a new game, this folder should contain only the ZIP and be outside other Git projects. For an existing game, use its own Git repository root and close the editor. Keep the ZIP untracked.
 
-```text
-Projects/
-  AI-Game-Dev-Kit-1.3.0/    ← run setup.py here
-  My Game/                  ← your game files go here
-```
+## 3. Preview
 
-For a new game, `My Game` can be empty or the installer can create it. Choose a location outside any other Git repository. For an existing game, save your work, close the editor and use the root of the game's own Git repository. If it doesn't have one yet, review its ignore rules and initialize Git there first. Replace `"../My Game"` in the commands with the path to your game, keeping the quotes.
-
-## 3. Preview the installation
-
-| System | Run from the extracted kit |
+| System | Run in the game folder |
 |---|---|
-| Windows | `python -B setup.py "../My Game" --guided` |
-| macOS or Linux | `python3 -B setup.py "../My Game" --guided` |
+| Windows | `python -I -B AI-Game-Dev-Kit-1.4.0.zip --guided` |
+| macOS or Linux | `python3 -I -B AI-Game-Dev-Kit-1.4.0.zip --guided` |
+
+The preview extracts the kit into its own temporary folder inside the game. It leaves the game files untouched.
 
 On a first install, the wizard asks these questions in order.
 
@@ -47,27 +41,20 @@ Check the printed game path, preferences and file list. The preview ends with a 
 
 Run the command for your system and **give the same answers** as in the preview.
 
-| System | Run from the extracted kit |
+| System | Run in the same game folder |
 |---|---|
-| Windows | `python -B setup.py "../My Game" --guided --apply` |
-| macOS or Linux | `python3 -B setup.py "../My Game" --guided --apply` |
+| Windows | `python -I -B AI-Game-Dev-Kit-1.4.0.zip --guided --apply` |
+| macOS or Linux | `python3 -I -B AI-Game-Dev-Kit-1.4.0.zip --guided --apply` |
 
-On a fresh install, the final message reports how many files were applied. Setup creates a local Git repository for a new game. You decide when to commit or push.
+## 5. Check the result
 
-## 5. Verify and start your first session
+The installer checks the workspace, runs the installed tool tests and checks the managed files against the release. When you see **Installation verified**, the ZIP and temporary installer folder have been removed. Run `git status --short` to review the installed files. Open a fresh chat in the game folder and ask your assistant to help fill in `PROJECT.md`.
 
-In the same terminal, run `cd "../My Game"` (use your actual game path), then `git status --short` to review the added files. Run both checks from this **game folder**.
-
-| System | Check the workspace | Test the installed tools |
-|---|---|---|
-| Windows | `python -B Tools/workflow.py check` | `python -B -m unittest discover -s Tools` |
-| macOS or Linux | `python3 -B Tools/workflow.py check` | `python3 -B -m unittest discover -s Tools` |
-
-When the workspace check succeeds and the tests end in `OK`, open a fresh Codex or Claude Code chat in the game folder. Ask it to read the project instructions and help you fill in `PROJECT.md`. Review the new files, including `.gamekit/managed.json`, before committing them.
+If installation or verification stops, keep the ZIP and temporary folder. Read the error, resolve it and repeat the apply command. The installer preserves unexpected files in its temporary folder and reports conflicts for review.
 
 ## Try a token warning
 
-After installing with tracking enabled, start a chat in your game folder and review the project hooks if prompted. If you chose the default setup with tracking off, rerun guided setup, choose yes when asked about local chat logs, review the preview and repeat with `--apply`.
+After installing with tracking enabled, start a chat in your game folder and review the project hooks if prompted. If you chose the default setup with tracking off, download the release ZIP again and rerun guided setup, choose yes when asked about local chat logs, review the preview and repeat with `--apply`.
 
 | In this chat | How to request the preview |
 |---|---|
@@ -78,16 +65,16 @@ On Windows use `python` in place of `python3`. Look for **TEST** (or **ТЕСТ*
 
 ## If setup stops
 
-- **Python can't open setup.py.** Open the extracted folder containing the file. Some ZIP tools create an extra folder level.
+- **Python cannot open the ZIP.** Check the filename and open the terminal in the game folder containing it.
 - **Setup asks for an empty directory or a Git repo.** Check the printed path. For a new game choose an empty, separate folder. For existing files, use the root of a reviewed Git project.
 - **An existing file conflicts.** Read the named instructions or settings with your assistant and agree on what to preserve before retrying.
 - **A writer lock or editor check blocks setup.** Finish the active work and close the editor, then rerun the preview.
 
 ## Change preferences or upgrade later
 
-From the extracted kit, run `setup.py --help` with the same Python command as above to see options for language, tracking, notes and editor paths. Repeat setup with the desired options, preview first, then apply. Local preferences are stored in Git metadata. Disabling tracking stops collection and preserves earlier records.
+Download the same version again and run the ZIP with `--help` to see options for language, tracking, notes and editor paths. Run the ZIP with the desired options, preview first, then apply. Local preferences are stored in Git metadata. Disabling tracking stops collection and preserves earlier records.
 
-To upgrade, commit your current work and extract the newer release into a separate folder. From that folder run the following commands, replacing `python3` with `python` on Windows.
+To upgrade, commit your current work and extract the newer release into a separate folder. Open the extracted folder containing `update.py`. From there run the following commands, replacing `python3` with `python` on Windows.
 
 ```sh
 python3 -B update.py "../My Game" --diff
