@@ -1,0 +1,25 @@
+using System;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+
+public static class GameKitDesktopBuild
+{
+    public static void Run()
+    {
+        var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+        if (scenes.Length == 0)
+            throw new InvalidOperationException("Enable a scene in the build settings first.");
+        var options = new BuildPlayerOptions
+        {
+            scenes = scenes,
+            locationPathName = Environment.GetEnvironmentVariable("GAMEKIT_APP"),
+            target = (BuildTarget)Enum.Parse(typeof(BuildTarget), Environment.GetEnvironmentVariable("GAMEKIT_TARGET")),
+            options = Environment.GetEnvironmentVariable("GAMEKIT_DEV") == "1"
+                ? BuildOptions.Development : BuildOptions.None
+        };
+        var report = BuildPipeline.BuildPlayer(options);
+        if (report.summary.result != BuildResult.Succeeded)
+            throw new InvalidOperationException(report.summary.result.ToString());
+    }
+}

@@ -1,0 +1,7 @@
+# Verification
+
+Run affected automated tests for every working step. Include a regression test for a bug where practical. Run the complete suite for milestone handovers, formal audits and side integrations. Follow the current project's acceptance limits. Never weaken tests to get a pass. For documentation check references, meaning and the diff. For workflow changes run the workflow tests.
+
+Separate automated checks, manual observations and playtest judgments. Capture project version, branch, source, platform, settings, test scope, expected behavior, result and evidence location. Preserve raw logs. Report skips, missing results, retries, unconfirmed behavior and failures explicitly. Read summaries and relevant errors. Missing, empty or stale evidence cannot establish success.
+
+For comparisons hold inputs, scene, hardware, settings and build type constant. Warm up and repeat comparable runs. Report sample size, median and worst cases. Avoid attributing changes to one factor if several changed. For AI usage compare completed, similar tasks at comparable model, effort and starting context. Report elapsed time, requests, cache reads and writes, uncached input, output and retries separately. Provider usage is not a bill.

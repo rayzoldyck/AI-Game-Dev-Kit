@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Preview or apply a Game Kit installation. No downloads, commits or pushes."""
+import argparse
+import difflib
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+sys.dont_write_bytecode = True
+from bundle import reviewed
+
+KIT = Path(__file__).resolve().parent
+VERSION = (KIT / "VERSION").read_text().strip()
+MANIFEST = ".gamekit/managed.json"
+HOOKS = {"Integrations/Codex/hooks.json": ".codex/hooks.json",
+         "Integrations/Claude-Code/settings.json": ".claude/settings.json"}
+LOCAL = "gamekit-local.json"
+
+def encode(data):
+    return (json.dumps(data, sort_keys=True, indent=2) + "\n").encode()
+
+def package(data, engine, hooks):
+    files = {}
+    for name, content in data.items():
+        if name.startswith("Core/"):
+            files[Path(name).name] = content
+        elif name.startswith("Tools/"):
+            files[name] = content
+        elif engine == "unity" and name.startswith("Engines/Unity/"):
+            files[("" if name.endswith(".md") else "Tools/") + Path(name).name] = content
+        elif hooks and name in HOOKS:
+            files[HOOKS[name]] = content.replace(b"python3 -B", b"python -B") if os.name == "nt" else content
+    return files
+
+def target(root, name):
+    path = root / name
+    if root not in path.parents or path.resolve() != path or path.is_symlink():
+        raise ValueError(f"Unsafe destination {name}")
+    if path.exists() and not path.is_file():
+        raise ValueError(f"Expected a regular file at {name}")
+    return path
+
+def read(path):
+    return path.read_bytes() if path.exists() else None
+
+def git(root, *cmd):
+    return subprocess.check_output(["git", "-C", str(root), *cmd], text=True).strip()
+
+def replace(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        tmp.write(data)
+    os.chmod(tmp.name, path.stat().st_mode & 0o777 if path.exists() else
+             (0o600 if path.name == LOCAL else 0o755 if path.suffix == ".py" else 0o644))
+    os.replace(tmp.name, path)
+
+def main(update=False):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("project", type=Path)
+    parser.add_argument("--apply", action="store_true", help="Write the previewed changes")
+    parser.add_argument("--diff", action="store_true", help="Include text diffs of changed managed files")
+    if not update:
+        parser.add_argument("--profile", choices=["personal", "shareable"])
+        parser.add_argument("--engine", help="Engine name, generic, or unity for the optional adapter")
+        parser.add_argument("--tracking", action=argparse.BooleanOptionalAction, default=None)
+        parser.add_argument("--auto-push", action=argparse.BooleanOptionalAction, default=None)
+        parser.add_argument("--notes", type=Path, help="Existing dedicated external notes directory")
+        parser.add_argument("--editor", type=Path, help="Installed Unity executable")
+        parser.add_argument("--guided", action="store_true", help="Ask about engine, preferences and usage")
+    args = parser.parse_args()
+    data = reviewed()
+    if not update and args.guided:
+        args.profile = input("Profile (shareable/personal) [shareable]: ").strip() or "shareable"
+        if args.profile not in ("shareable", "personal"):
+            parser.error("Unknown profile")
+        args.tracking = input("Allow reading local project transcripts for metrics and reminders? [y/N] ").lower() == "y"
+
+    root = args.project.expanduser().resolve()
+    if root == KIT or KIT in root.parents or root in KIT.parents or root in (Path.home(), Path("/")):
+        parser.error("Choose a separate project directory")
+    initialized = (root / ".git").exists()
+    if initialized:
+        if (root / ".git").is_symlink():
+            parser.error("Linked Git directory. Review the project first.")
+        if Path(git(root, "rev-parse", "--show-toplevel")).resolve() != root:
+            parser.error("Use the repository root")
+        gitdir = Path(git(root, "rev-parse", "--absolute-git-dir"))
+        common = Path(git(root, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    else:
+        if (root.exists() and any(root.iterdir())) or any((p / ".git").exists() for p in root.parents):
+            parser.error("Use an empty directory or initialize and review a separate Git repo first")
+        gitdir = common = root / ".git"
+    state = target(root, MANIFEST)
+    local = target(gitdir, LOCAL)
+    original = read(state)
+    prior = json.loads(original or b"{}")
+    if original is not None and (not isinstance(prior, dict) or not {"engine", "version", "managed", "hooks"} <= prior.keys()):
+        parser.error("Unrecognized project manifest. Review before installing.")
+    prefs = json.loads(read(local) or b"{}")
+    if update and not prior:
+        parser.error("No installation found")
+    if prior and tuple(map(int, prior["version"].split("."))) > tuple(map(int, VERSION.split("."))):
+        parser.error("Downgrades require a separate migration")
+    if prior and not update and prior["version"] != VERSION:
+        parser.error("Run update.py first")
+    if not prior and not getattr(args, "engine", None):
+        args.engine = (input("Engine name [generic]: ").strip() if args.guided else "") or "generic"
+    engine = prior.get("engine") or args.engine
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_. -]{0,62}", engine):
+        parser.error("Use a short engine name")
+    engine = engine.lower()
+    if (getattr(args, "engine", None) or engine).lower() != engine:
+        parser.error("Engine changes require a separate plan")
+    if engine != "unity" and (root / "ProjectSettings/ProjectVersion.txt").exists() and not prior:
+        parser.error("Detected Unity. Review the engine choice first.")
+    if not update:
+        profile = args.profile or prefs.get("profile", "shareable")
+        changed = profile != prefs.get("profile")
+        if changed:
+            prefs = {}
+        prefs["profile"] = profile
+        for key, default in (("tracking", profile == "personal"), ("auto_push", False)):
+            choice = getattr(args, key)
+            if choice is not None or changed:
+                prefs[key] = default if choice is None else choice
+        for field in ("notes", "editor"):
+            value = getattr(args, field)
+            if value:
+                path = value.expanduser().resolve()
+                if field == "notes" and (not path.is_dir() or path == root or root in path.parents):
+                    parser.error("Use a dedicated external notes folder")
+                if field == "editor" and not (path.is_file() and os.access(path, os.X_OK)):
+                    parser.error("Choose an executable editor")
+                prefs[field] = str(path)
+    hooks = bool(prior.get("hooks") or (not update and prefs.get("tracking")))
+    files = package(data, engine, hooks)
+    hashes = {n: hashlib.sha256(v).hexdigest() for n,v in files.items()}
+    old = prior.get("managed", {})
+    changes, conflicts = {}, []
+    print(f"Kit {VERSION} | {root} | {engine} | {prefs.get('profile','shareable')}")
+    print("Local tracking", bool(prefs.get("tracking")), "| push preference", bool(prefs.get("auto_push")),
+          "| hooks in project", hooks)
+    if not initialized:
+        print("INIT Git main, no remote")
+    def propose(path, content, managed=False):
+        before = read(path)
+        if before == content:
+            return
+        if managed:
+            name = path.relative_to(root).as_posix()
+            if (before is None and name in old) or (before is not None and
+                    (name not in old or hashlib.sha256(before).hexdigest() != old[name])):
+                conflicts.append(name)
+                return
+        print("ADD" if before is None else "UPDATE", path)
+        if before is not None and args.diff and managed:
+            print("".join(difflib.unified_diff(before.decode().splitlines(True),
+                  content.decode().splitlines(True), "installed", "proposed")), end="")
+        changes[path] = before, content
+    for name, content in sorted(files.items()):
+        propose(target(root, name), content, True)
+    for name in sorted(old.keys() - files.keys()):
+        print("RETAIN retired file for review", name)
+    if not prior:
+        seeds = {Path(n).name:v for n,v in data.items() if n.startswith("Templates/")}
+        seeds["gamekit.json"] = encode(dict(engine=engine, commands={}, context_tokens=[100000,150000,200000],
+                                           window_percent=85))
+        for name, seed in seeds.items():
+            path = target(root, name)
+            if not path.exists():
+                propose(path, seed)
+            elif name == "gamekit.json":
+                conflicts.append(name)
+            else:
+                print("KEEP", name)
+    if not update:
+        propose(local, encode(prefs))
+    propose(state, encode(dict(version=VERSION, managed=hashes, engine=engine, hooks=hooks)))
+    if conflicts:
+        parser.error("No writes. Review local changes or collisions: " + ", ".join(conflicts))
+    if not changes:
+        print("Already current")
+        return
+    if not args.apply:
+        print("Preview only. Repeat with --apply after review.")
+        return
+    if engine == "unity" and root.is_dir():
+        sys.path.insert(0, str(KIT / "Tools"))
+        import workflow
+        workflow.closed(root)
+    if not initialized:
+        root.mkdir(parents=True, exist_ok=True)
+        if any(root.iterdir()):
+            parser.error("Target changed during preview")
+        git(root, "init", "-b", "main")
+    lock = common / "gamekit-writer"
+    lock.mkdir()
+    try:
+        if any(read(p) != before or p.resolve() != p for p,(before,_) in changes.items()):
+            raise ValueError("Target changed. Preview again.")
+        for path, (_, content) in changes.items():
+            replace(path, content)
+        print("Applied", len(changes), "files. Review git status. No commit or push performed.")
+    finally:
+        lock.rmdir()
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        sys.exit(str(exc))

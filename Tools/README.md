@@ -1,0 +1,61 @@
+# Working in an installed project
+
+Use Python 3.10+ from the project root. Substitute python for python3 on Windows. Start with `python3 -B Tools/workflow.py check`. Read status, HEAD, diff and active work. If checks are unavailable, resolve that first. Use one session ID per writer.
+
+```sh
+python3 -B Tools/workflow.py acquire --session task-001 --task "Review and update PROJECT.md"
+python3 -B Tools/context.py milestone
+python3 -B Tools/context.py extract CLAUDE.md --heading "Work safely"
+python3 -B Tools/context.py extract Tools/run.py --find "def main" --around 2
+python3 -B Tools/run.py --parallel 2 --job 'git status -sb' --job 'git diff --check'
+python3 -B -m unittest discover -s Tools -p 'test_*.py'
+python3 -B Tools/workflow.py release --session task-001
+```
+
+The runner splits quoted arguments without shell expansion. It runs every command, reports each exit code and keeps full logs. Parallelize independent reads only. Run prerequisites separately. Wait for all jobs before releasing your lock. Review failures and warnings in the logs. Never log secrets.
+
+The sibling folder `.gamekit-data/<project folder>/` holds jobs, usage and test results. Never share it. Use distinct project folders. If moving or renaming a project, review and migrate this data separately. `workflow.py cleanup` lists sizes and never removes anything. With a configured notes folder and an active lock use `workflow.py notes --session task-001` to export STATUS.md.
+
+## Test and build with any engine
+
+Put commands in the commands object in gamekit.json. Each entry is an argument array. No shell expansion occurs. Use forward slashes in portable paths. The special first argument {python} selects the interpreter running the tool. For example, configure a test job for your own tests and an optional engine check.
+
+```json
+{
+  "test": ["{python}", "-m", "unittest", "discover", "-s", "tests"],
+  "check": ["godot", "--headless", "--path", ".", "--quit"]
+}
+```
+
+Replace these examples with commands that match your project. Review the command and any scripts it invokes before running it. Acquire the lock and run `python3 -B Tools/workflow.py run --session task-001 --job test`. The tool records output and propagates failure. Inspect engine-specific results before claiming success. Use your own build tools and CI for targets that need them.
+
+## Optional Unity adapter
+
+Run under your own writer lock, in a committed project with Unity closed. Read UNITY.md. The default editor path follows the installed Unity Hub version. A fresh import can take several minutes and several GB. Review custom build code and local dependencies first.
+
+```sh
+python3 -B Tools/unity.py test --session task-001 --platform EditMode
+python3 -B Tools/unity.py test --session task-001 --platform PlayMode
+python3 -B Tools/unity.py build --session task-001 --development
+python3 -B Tools/unity.py build --session task-001
+python3 -B Tools/workflow.py handover --result /path/to/result.json
+```
+
+Test filters are optional via --filter. Inspect result.json, tests.xml and unity.log for scope. A matching fingerprint covers Assets, Packages, ProjectSettings, Tools and gamekit.json. A single filtered run cannot establish complete coverage. A build records output separately from tests.
+
+## Usage and reminders
+
+Tracking requires local consent. The installer adds project hooks for both clients when enabled. Review hook trust in each client. Hook events run local Python and make no model calls. Use CODEX_HOME or CLAUDE_CONFIG_DIR if the clients use nonstandard locations. Transcript formats and folder encoding can change. Review client hook output and test with your own short chat after installation. No records means unknown usage.
+
+```sh
+python3 -B Tools/usage.py collect
+python3 -B Tools/usage.py recent --limit 5
+python3 -B Tools/usage.py report --work --completed
+python3 -B Tools/usage.py reminders
+```
+
+Backfill reads local transcript files to identify project records. The SQLite ledger contains identifiers, times, settings, numeric counters, reminder state and optional task labels. Never put sensitive data in labels. No prompts or responses are copied. Keep the original logs private. Late records can arrive at the next hook. Reported counters may omit interrupted calls. Auto-review is separate. Reports include cached input, writes, uncached input, output, medians and request coverage. Reasoning is included in output. Use --since and --until for complete turns inside an ISO time range.
+
+Use `usage.py label --assistant Codex --session ID --turn ID --task "Camera" --phase implementation` with real IDs. Then `usage.py compare --baseline "Earlier task" --candidate "Camera" --phase implementation`. Compare equivalent completed outcomes with the same assistant, effort and model. Never infer time or money saved from cached token totals alone.
+
+Stop and prompt hooks use the latest request input, including cache, as a context estimate. Default levels are 100k, 150k and 200k or 85% of known capacity. Configure gamekit.json with three increasing positive integers and an integer percentage. A new session or recorded compaction resets level suppression. The hook makes one suggestion per new level and asks the assistant to assess settings on the next prompt. Only the owner restarts or switches. Replay with `usage.py reminders --details` simulates completed turns. Historical files may lack window sizes.

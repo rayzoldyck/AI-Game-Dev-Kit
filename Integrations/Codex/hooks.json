@@ -1,0 +1,59 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B -c \"import pathlib,runpy,subprocess; root=subprocess.check_output(['git','rev-parse','--show-toplevel'],text=True).strip(); import sys; sys.path.insert(0,str(pathlib.Path(root)/'Tools')); runpy.run_path(str(pathlib.Path(root)/'Tools/usage.py'),run_name='__main__')\" hook --assistant Codex",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B -c \"import pathlib,runpy,subprocess; root=subprocess.check_output(['git','rev-parse','--show-toplevel'],text=True).strip(); import sys; sys.path.insert(0,str(pathlib.Path(root)/'Tools')); runpy.run_path(str(pathlib.Path(root)/'Tools/usage.py'),run_name='__main__')\" hook --assistant Codex",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B -c \"import pathlib,runpy,subprocess; root=subprocess.check_output(['git','rev-parse','--show-toplevel'],text=True).strip(); import sys; sys.path.insert(0,str(pathlib.Path(root)/'Tools')); runpy.run_path(str(pathlib.Path(root)/'Tools/usage.py'),run_name='__main__')\" hook --assistant Codex",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B -c \"import pathlib,runpy,subprocess; root=subprocess.check_output(['git','rev-parse','--show-toplevel'],text=True).strip(); import sys; sys.path.insert(0,str(pathlib.Path(root)/'Tools')); runpy.run_path(str(pathlib.Path(root)/'Tools/usage.py'),run_name='__main__')\" hook --assistant Codex",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -B -c \"import pathlib,runpy,subprocess; root=subprocess.check_output(['git','rev-parse','--show-toplevel'],text=True).strip(); import sys; sys.path.insert(0,str(pathlib.Path(root)/'Tools')); runpy.run_path(str(pathlib.Path(root)/'Tools/usage.py'),run_name='__main__')\" hook --assistant Codex",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
