@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 def main():
-    if len(sys.argv) > 1 and sys.argv[1] in {"collect", "report", "label", "hook", "compare", "recent", "reminders", "--db"}:
+    if len(sys.argv) > 1 and sys.argv[1] in {"collect", "report", "label", "hook", "compare", "recent", "reminders", "preview-reminder", "--db"}:
         from usage_collect import main as collect_main
         collect_main()
         return

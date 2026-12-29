@@ -19,7 +19,7 @@ Download the versioned ZIP under **Assets** on the [latest release](https://gith
 
 ```text
 Projects/
-  AI-Game-Dev-Kit-1.2.1/    ← run setup.py here
+  AI-Game-Dev-Kit-1.3.0/    ← run setup.py here
   My Game/                  ← your game files go here
 ```
 
@@ -64,6 +64,17 @@ In the same terminal, run `cd "../My Game"` (use your actual game path), then `g
 | macOS or Linux | `python3 -B Tools/workflow.py check` | `python3 -B -m unittest discover -s Tools` |
 
 When the workspace check succeeds and the tests end in `OK`, open a fresh Codex or Claude Code chat in the game folder. Ask it to read the project instructions and help you fill in `PROJECT.md`. Review the new files, including `.gamekit/managed.json`, before committing them.
+
+## Try a token warning
+
+After installing with tracking enabled, start a chat in your game folder and review the project hooks if prompted. If you chose the default setup with tracking off, rerun guided setup, choose yes when asked about local chat logs, review the preview and repeat with `--apply`.
+
+| In this chat | How to request the preview |
+|---|---|
+| Codex | Ask Codex to run `python3 -B Tools/usage.py preview-reminder --assistant Codex` in the game folder. |
+| Claude Code | Enter `! python3 -B Tools/usage.py preview-reminder --assistant "Claude Code"`, then send a normal prompt. |
+
+On Windows use `python` in place of `python3`. Look for **TEST** (or **ТЕСТ**) when the reply ends or you send the next prompt. It appears once in the chat that requested it. Regular warnings still follow your configured thresholds.
 
 ## If setup stops
 

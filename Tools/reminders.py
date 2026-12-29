@@ -184,11 +184,20 @@ def notify(con, assistant, path, event):
         window = saved[0] if saved else None
     if window:
         last = replace(last, window=window)
-    if not last.level:
-        return {}
     result = {}
+    if event.get("session_id") == last.session:
+        delete = ("DELETE FROM codex_reminder_previews WHERE session_id=?" if assistant == "Codex"
+                  else "DELETE FROM claude_reminder_previews WHERE session_id=?")
+        claimed = con.execute(delete, (last.session,))
+        if claimed.rowcount:
+            result["systemMessage"] = {
+                "uk": "ТЕСТ — нагадування про використання токенів. Це замовлене вами одноразове повідомлення.",
+                "ru": "ТЕСТ — напоминание об использовании токенов. Это запрошенное вами разовое сообщение.",
+            }.get(local().get("language"), "TEST — token usage reminder. This is the one-time preview you requested.")
+    if not last.level:
+        return result
     if claim(con, assistant, last, "warning"):
-        result["systemMessage"] = warning(assistant, last)
+        result["systemMessage"] = (result.get("systemMessage", "") + "\n" + warning(assistant, last)).strip()
     if kind == "UserPromptSubmit" and claim(con, assistant, last, "advice"):
         note = (f"{description(last)} Context level {LEVELS[last.level]}. At the next task boundary apply "
                 "CLAUDE.md and MODELS.md. Assess relatedness, difficulty and failed fixes. Recommend "

@@ -188,6 +188,8 @@ def database(path):
     path.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(path, timeout=30)
     con.executescript("""
+        CREATE TABLE IF NOT EXISTS claude_reminder_previews (session_id TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS codex_reminder_previews (session_id TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS usage (
             assistant TEXT, record_id TEXT, session_id TEXT, turn_id TEXT,
             model TEXT, effort TEXT, timestamp TEXT, source TEXT,
@@ -448,11 +450,13 @@ def main():
     replay = sub.add_parser("reminders", help="Simulate historical context reminders without sending them")
     replay.add_argument("--assistant", choices=["Codex", "Claude Code"])
     replay.add_argument("--details", action="store_true")
+    preview = sub.add_parser("preview-reminder", help="Queue one native test warning for this chat")
+    preview.add_argument("--assistant", choices=["Codex", "Claude Code"])
     hooks = sub.add_parser("hook")
     hooks.add_argument("--assistant", choices=["Codex", "Claude Code"], required=True)
     args = parser.parse_args()
     from project import tracking
-    if args.command in ("collect", "hook", "reminders") and not tracking():
+    if args.command in ("collect", "hook", "reminders", "preview-reminder") and not tracking():
         if args.command == "hook":
             if args.assistant == "Codex":
                 print("{}")
@@ -466,7 +470,20 @@ def main():
         replay(args.assistant, args.details)
         return
     with closing(database(args.db)) as con, con:
-        if args.command == "collect":
+        if args.command == "preview-reminder":
+            assistant = args.assistant or ("Claude Code" if os.getenv("CLAUDE_CODE_SESSION_ID") else "Codex")
+            if assistant == "Claude Code":
+                session = os.getenv("CLAUDE_CODE_SESSION_ID")
+                insert = "INSERT OR IGNORE INTO claude_reminder_previews VALUES (?)"
+            else:
+                session = os.getenv("CODEX_THREAD_ID")
+                insert = "INSERT OR IGNORE INTO codex_reminder_previews VALUES (?)"
+            if not session:
+                parser.error(f"Run preview-reminder from the target {assistant} chat")
+            con.execute(insert, (session,))
+            print(f"Queued one test warning for the next Stop or UserPromptSubmit in this {assistant} chat.")
+        elif args.command == "collect":
+
             print(f"Scanned {collect(con, args.assistant)} project transcripts")
         elif args.command == "report":
             if args.spike < 1:

@@ -45,6 +45,8 @@ Test filters are optional via --filter. Inspect result.json, tests.xml and unity
 
 ## Usage and reminders
 
+With tracking enabled, ask the assistant to run `python3 -B Tools/usage.py preview-reminder` from its chat (Windows: `python`). The next Stop or prompt submission in that chat displays the one-time test message.
+
 Tracking requires local consent. The installer adds project hooks for both clients when enabled. Review hook trust in each client. Hook events run local Python and make no model calls. Use CODEX_HOME or CLAUDE_CONFIG_DIR if the clients use nonstandard locations. Transcript formats and folder encoding can change. Review client hook output and test with your own short chat after installation. No records means unknown usage.
 
 ```sh

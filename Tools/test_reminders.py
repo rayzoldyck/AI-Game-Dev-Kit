@@ -4,7 +4,7 @@ import json
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import closing, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -126,6 +126,29 @@ class ReminderTests(unittest.TestCase):
         self.assertFalse(self.hook(self.codex))
         self.claude_count(None)
         self.assertFalse(self.hook(self.claude))
+
+    def test_native_preview_is_scoped_and_fires_once(self):
+        for kind in ("Stop", "UserPromptSubmit"):
+            with closing(usage.database(usage.DB)) as con, con:
+                con.execute("INSERT INTO codex_reminder_previews VALUES (?)", ("example",))
+            self.assertFalse(self.hook(self.codex, kind, session_id="other"))
+            self.assertFalse(self.hook(self.claude, kind))
+            self.assertTrue(self.hook(self.codex, kind)["systemMessage"].startswith("TEST"))
+            self.assertFalse(self.hook(self.codex, kind))
+        self.codex_count(160000)
+        self.assertIn("160,000", self.hook(self.codex)["systemMessage"])
+
+    def test_claude_preview_is_scoped_and_preserves_real_reminders(self):
+        for kind in ("Stop", "UserPromptSubmit"):
+            with closing(usage.database(usage.DB)) as con, con:
+                con.execute("INSERT INTO claude_reminder_previews VALUES (?)", ("example",))
+            self.assertFalse(self.hook(self.codex, kind))
+            self.assertFalse(self.hook(self.claude, kind, session_id="other"))
+            self.assertFalse(self.hook(self.claude, kind, agent_id="subagent"))
+            self.assertTrue(self.hook(self.claude, kind)["systemMessage"].startswith("TEST"))
+            self.assertFalse(self.hook(self.claude, kind))
+        self.claude_count(160000)
+        self.assertIn("160,100", self.hook(self.claude)["systemMessage"])
 
     def test_new_session_is_independent(self):
         self.claude_count(160000)

@@ -1,5 +1,9 @@
 # Release history
 
+## 1.3.0
+
+Preview a token warning once in the current Codex or Claude Code chat when local tracking is enabled. Codex session-end and interrupt hooks now use the supported three-second timeout.
+
 ## 1.2.1
 
 Rewrote the installation guide with a copyable assistant prompt, terminal commands for each platform, and checks for a successful install.
