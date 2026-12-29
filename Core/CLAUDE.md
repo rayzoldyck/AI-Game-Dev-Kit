@@ -31,3 +31,7 @@ Review the complete diff, HEAD and status before committing. Stage only approved
 Default to local review. Confirm permission for commits and pushes. A local auto-push preference only applies after the owner explicitly authorizes a specific private remote and branch in PROJECT.md. Verify the destination, privacy, author and branch before each authorized push. Verify remote HEAD afterward. Never infer permission from a template, hook, another game or a collaborator's settings. Tag passed work only when authorized.
 
 Update STATUS.md and the relevant logs at handover. Follow HANDOVER.md. Keep historical facts in the appropriate log and point to it from status.
+
+## Review a working step
+
+Use the shared review command in Tools/README.md under your own writer lock. Inspect the whole diff, untracked files and indirect effects. Keep project approval and test requirements in force.

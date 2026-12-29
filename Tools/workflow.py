@@ -82,7 +82,7 @@ def handover(result):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "acquire", "release", "handover", "cleanup", "notes", "run", "language"])
+    parser.add_argument("action", choices=["check", "acquire", "release", "handover", "review", "cleanup", "notes", "run", "language"])
     parser.add_argument("--session")
     parser.add_argument("--task")
     parser.add_argument("--result", type=Path)
@@ -130,6 +130,19 @@ def main():
             argv[0] = sys.executable
         if run((argv, path)):
             raise SystemExit(1)
+    elif args.action == "review":
+        require_owner(args.session)
+        before = status()
+        config = settings()
+        if config["engine"] == "unity":
+            closed()
+        for flags in ([], ["--cached"]):
+            subprocess.run(["git", "diff", *flags, "--check"], cwd=ROOT, check=True)
+        print("Configured jobs to consider:", sorted(config.get("commands", {})))
+        handover(args.result)
+        require_owner(args.session)
+        if status() != before:
+            raise ValueError("Workspace changed during review")
     elif args.action == "handover":
         handover(args.result)
     elif args.action == "notes":

@@ -149,6 +149,8 @@ class InstallTests(unittest.TestCase):
         vault.mkdir()
         self.install("--notes",vault,"--apply")
         self.tool("Tools/workflow.py","acquire","--session","first","--task","test")
+        self.tool("Tools/workflow.py","review","--session","other",ok=False)
+        self.tool("Tools/workflow.py","review","--session","first")
         self.tool("Tools/workflow.py","release","--session","other",ok=False)
         self.install("--tracking","--apply",ok=False)
         self.tool("Tools/workflow.py","notes","--session","first")

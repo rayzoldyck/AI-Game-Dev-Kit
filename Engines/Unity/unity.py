@@ -20,6 +20,9 @@ def results(path):
     passed, total = int(root.attrib["passed"]), int(root.attrib["total"])
     if root.get("result") != "Passed" or total < 1 or passed != total:
         raise ValueError(f"Incomplete test results: {passed}/{total}")
+    cases = list(root.iter("test-case"))
+    if len(cases) != total or any(case.get("result") != "Passed" for case in cases):
+        raise ValueError("Incomplete or failed Unity test cases")
     return passed
 
 def main():

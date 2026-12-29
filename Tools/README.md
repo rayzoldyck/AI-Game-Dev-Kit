@@ -61,3 +61,7 @@ Backfill reads local transcript files to identify project records. The SQLite le
 Use `usage.py label --assistant Codex --session ID --turn ID --task "Camera" --phase implementation` with real IDs. Then `usage.py compare --baseline "Earlier task" --candidate "Camera" --phase implementation`. Compare equivalent completed outcomes with the same assistant, effort and model. Never infer time or money saved from cached token totals alone.
 
 Stop and prompt hooks use the latest request input, including cache, as a context estimate. Default levels are 100k, 150k and 200k or 85% of known capacity. Configure gamekit.json with three increasing positive integers and an integer percentage. A new session or recorded compaction resets level suppression. The hook makes one suggestion per new level and asks the assistant to assess settings on the next prompt. Only the owner restarts or switches. Replay with `usage.py reminders --details` simulates completed turns. Historical files may lack window sizes.
+
+## Review before staging
+
+Run `python3 -B Tools/workflow.py review --session task-001` while holding the writer lock. Add `--result PATH` to verify a test manifest. The command checks ownership, the Unity workspace when applicable, staged and unstaged whitespace, and handover evidence. It lists configured jobs for manual selection. Review untracked files and the full diff separately. No tests or Git writes are requested by the command.

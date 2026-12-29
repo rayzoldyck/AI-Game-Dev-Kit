@@ -1,5 +1,9 @@
 # Release history
 
+## 1.5.0
+
+Review workspace and test evidence together before staging. Unity test results now require a passing record for every reported case. Added guidance for comparing parallel test runs.
+
 ## 1.4.1
 
 Updates warn about missing Codex events when local tracking is on. Preview repairs with `update.py PROJECT --repair-codex-hooks --diff`. Setup checks all five event registrations after installation.
