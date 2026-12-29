@@ -70,14 +70,31 @@ def main(update=False):
         parser.add_argument("--auto-push", action=argparse.BooleanOptionalAction, default=None)
         parser.add_argument("--notes", type=Path, help="Existing dedicated external notes directory")
         parser.add_argument("--editor", type=Path, help="Installed Unity executable")
+        parser.add_argument("--language", help="Local assistant language: en, uk, ru or another language name")
         parser.add_argument("--guided", action="store_true", help="Ask about engine, preferences and usage")
     args = parser.parse_args()
     data = reviewed()
-    if not update and args.guided:
-        args.profile = input("Profile (shareable/personal) [shareable]: ").strip() or "shareable"
+    language = getattr(args, "language", None)
+    guided = not update and args.guided
+    if guided and not language:
+        language = input("Which language? Якою мовою? На каком языке? [1 English / 2 Українська / 3 Русский / other name] ").strip()
+    if language:
+        language = {"1":"en", "2":"uk", "3":"ru", "english":"en", "українська":"uk", "русский":"ru",
+                    "ukrainian":"uk", "russian":"ru"}.get(language.casefold(), language)
+        if not re.fullmatch(r"[^\W\d_][^\d_]{0,39}", language) or not language.replace("-", "").replace(" ", "").isalpha():
+            parser.error("Choose a language code or name")
+    def say(en, uk, ru):
+        return {"uk":uk, "ru":ru}.get(language, en)
+    if guided:
+        args.profile = input(say("Profile [shareable/personal, default shareable] ",
+            "Профіль [shareable для друзів / personal для себе, типово shareable] ",
+            "Профиль [shareable для друзей / personal для себя, по умолчанию shareable] ")).strip() or "shareable"
         if args.profile not in ("shareable", "personal"):
             parser.error("Unknown profile")
-        args.tracking = input("Allow reading local project transcripts for metrics and reminders? [y/N] ").lower() == "y"
+        answer = input(say("Allow local chat logs for usage and reminders? [y/N] ",
+            "Дозволити читання локальних журналів чатів для статистики й нагадувань? [так/Ні] ",
+            "Разрешить чтение локальных журналов чатов для статистики и напоминаний? [да/Нет] "))
+        args.tracking = answer.strip().casefold() in ("y", "yes", "так", "да")
 
     root = args.project.expanduser().resolve()
     if root == KIT or KIT in root.parents or root in KIT.parents or root in (Path.home(), Path("/")):
@@ -108,7 +125,7 @@ def main(update=False):
     if prior and not update and prior["version"] != VERSION:
         parser.error("Run update.py first")
     if not prior and not getattr(args, "engine", None):
-        args.engine = (input("Engine name [generic]: ").strip() if args.guided else "") or "generic"
+        args.engine = (input(say("Engine [generic] ", "Рушій [generic] ", "Движок [generic] ")).strip() if args.guided else "") or "generic"
     engine = prior.get("engine") or args.engine
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_. -]{0,62}", engine):
         parser.error("Use a short engine name")
@@ -120,8 +137,12 @@ def main(update=False):
     if not update:
         profile = args.profile or prefs.get("profile", "shareable")
         changed = profile != prefs.get("profile")
+        language = language or prefs.get("language")
         if changed:
             prefs = {}
+        if language:
+            prefs["language"] = language
+            print("Language / Мова / Язык", language)
         prefs["profile"] = profile
         for key, default in (("tracking", profile == "personal"), ("auto_push", False)):
             choice = getattr(args, key)
@@ -186,7 +207,9 @@ def main(update=False):
         print("Already current")
         return
     if not args.apply:
-        print("Preview only. Repeat with --apply after review.")
+        print(say("Preview only. Repeat with --apply after review.",
+                  "Це попередній перегляд. Після перевірки повторіть команду з --apply.",
+                  "Это предварительный просмотр. После проверки повторите команду с --apply."))
         return
     if engine == "unity" and root.is_dir():
         sys.path.insert(0, str(KIT / "Tools"))
@@ -204,7 +227,9 @@ def main(update=False):
             raise ValueError("Target changed. Preview again.")
         for path, (_, content) in changes.items():
             replace(path, content)
-        print("Applied", len(changes), "files. Review git status. No commit or push performed.")
+        print(len(changes), say("files applied. Review git status. No commit or push performed.",
+            "файлів оновлено. Перевірте git status. Зміни не зафіксовано й не надіслано.",
+            "файлов обновлено. Проверьте git status. Изменения не зафиксированы и не отправлены."))
     finally:
         lock.rmdir()
 

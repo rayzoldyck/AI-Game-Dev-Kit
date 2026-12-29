@@ -82,13 +82,15 @@ def handover(result):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "acquire", "release", "handover", "cleanup", "notes", "run"])
+    parser.add_argument("action", choices=["check", "acquire", "release", "handover", "cleanup", "notes", "run", "language"])
     parser.add_argument("--session")
     parser.add_argument("--task")
     parser.add_argument("--result", type=Path)
     parser.add_argument("--job", help="Reviewed command name from gamekit.json")
     args = parser.parse_args()
-    if args.action == "release":
+    if args.action == "language":
+        print(local().get("language") or "ask")
+    elif args.action == "release":
         require_owner(args.session)
         (lock() / "owner").unlink()
         lock().rmdir()

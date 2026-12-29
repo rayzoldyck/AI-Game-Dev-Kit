@@ -5,6 +5,7 @@ import json
 import os
 import re
 import sqlite3
+from contextlib import closing
 import sys
 from collections import defaultdict
 from datetime import datetime
@@ -402,7 +403,7 @@ def hook(assistant):
         root = CODEX if assistant == "Codex" else CLAUDE
         if root.resolve() not in transcript.parents or not transcript.is_file():
             return
-        with database(DB) as con:
+        with closing(database(DB)) as con, con:
             collect(con, assistant, transcript)
             if event.get("hook_event_name") in ("Stop", "UserPromptSubmit"):
                 from reminders import notify
@@ -464,7 +465,7 @@ def main():
         from reminders import replay
         replay(args.assistant, args.details)
         return
-    with database(args.db) as con:
+    with closing(database(args.db)) as con, con:
         if args.command == "collect":
             print(f"Scanned {collect(con, args.assistant)} project transcripts")
         elif args.command == "report":

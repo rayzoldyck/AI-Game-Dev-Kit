@@ -1,5 +1,7 @@
 # Setup and upgrades
 
+First ask which language to use. Offer English, Українська, Русский and a free choice. Wait for the answer, then guide the owner in that language. Use --language en, --language uk, --language ru or a language name with setup.py. The guided prompts and native context warnings include English, Ukrainian and Russian. Other languages use English tool prompts with assistant translation. Shared reference files and diagnostic output remain in English. The selection lives in local Git metadata and can be changed by rerunning setup with --language and --apply.
+
 Keep the extracted kit separate from the game. Open Terminal in the extracted kit directory or ask the assistant to run these commands. No package installation, GitHub account, network call, editor launch or global configuration change is part of setup.
 
 ## 1. Choose the project

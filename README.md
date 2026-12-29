@@ -4,11 +4,19 @@ Plan, build, test and hand over game projects with Codex, Claude Code or both. U
 
 **Quick start** · Download the versioned ZIP from [Releases](https://github.com/rayzoldyck/AI-Game-Dev-Kit/releases), extract it outside the project and follow [the setup guide](INSTALL.md). You need Python 3.10+ and Git 2.31+. No engine installation is required to try the workflow.
 
+## Choose your language
+
+Run `python3 -B setup.py "../My Game" --guided` (Windows: `python`). The first question selects your working language. Each person chooses independently.
+
+**Українська.** Розпакуйте ZIP за межами гри. Попросіть асистента прочитати INSTALL.md, працювати українською й показати зміни перед GO. У майстрі виберіть 2.
+
+**Русский.** Распакуйте ZIP вне папки игры. Попросите ассистента прочитать INSTALL.md, работать на русском и показать изменения до GO. В мастере выберите 3.
+
 ## Start a project
 
 Unzip the kit **outside** your game. Open the game folder in your assistant. Give it the extracted folder's location and paste the following.
 
-> Read the kit's INSTALL.md. Ask about my game, recommend an engine and agree on a version with me. Use the shareable profile unless I request personal settings. Show the installer preview, permissions and conflicts. Wait for GO before applying. Keep my Git identity and existing project notes. Verify the installation. Ask before sending anything online.
+> First ask which language to use. Offer English, Українська, Русский or another language. Continue in my choice. Read the kit's INSTALL.md. Ask about my game, recommend an engine and agree on a version with me. Use the shareable profile unless I request personal settings. Show the installer preview, permissions and conflicts. Wait for GO before applying. Keep my Git identity and existing project notes. Verify the installation. Ask before sending anything online.
 
 For your own projects, choose the personal profile if you want local transcript usage metrics and context reminders. Start a fresh session in the game folder after setup. Read [INSTALL.md](INSTALL.md) for manual setup, updates and troubleshooting.
 

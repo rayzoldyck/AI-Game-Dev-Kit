@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 import usage_collect as usage
 
 # Review points for this project. A known window can trigger the last level earlier.
-from project import settings
+from project import local, settings
 config = settings()
 THRESHOLDS = tuple(config.get("context_tokens", [100000, 150000, 200000]))
 WINDOW_PERCENT = config.get("window_percent", 85)
@@ -121,6 +121,19 @@ def settings_advice(sample):
     return f"Keep {model} at {effort} for similar work. Reassess before harder tasks."
 
 def warning(assistant, sample):
+    lang = local().get("language")
+    if lang in ("uk", "ru"):
+        uk = lang == "uk"
+        size = str(sample.tokens) + (f" ({100*sample.tokens/sample.window:.1f}%)" if sample.window else "")
+        action = (("новий чат Codex" if uk else "новый чат Codex") if assistant == "Codex" else "/clear в Claude Code")
+        intro = "Вхідних токенів" if uk else "Входных токенов"
+        timing = (("", "Для іншого завдання розгляньте", "Після завершення завдання рекомендую",
+                   "За першої безпечної нагоди після завершення роботи наполегливо рекомендую") if uk else
+                  ("", "Для другой задачи рассмотрите", "После завершения задачи рекомендую",
+                   "При первой безопасной возможности после завершения работы настоятельно рекомендую"))
+        advice = ("Для простіших завдань можна зменшити рівень міркування. Збережіть план і GO в одному чаті."
+                  if uk else "Для более простых задач можно снизить уровень рассуждения. Оставьте план и GO в одном чате.")
+        return f"{intro} {size}. {label(sample.model)} ({label(sample.effort)}). {timing[sample.level]} {action}. {advice}"
     action = "a new Codex chat" if assistant == "Codex" else "/clear in Claude Code"
     advice = ("", f"Consider {action} for unrelated work.",
               f"Use {action} after handover if the next task needs little current context.",

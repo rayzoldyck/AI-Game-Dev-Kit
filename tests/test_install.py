@@ -19,11 +19,11 @@ class InstallTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name).resolve()
         self.project = self.root / "New Game"
-        self.env = dict(os.environ, CODEX_HOME=str(self.root / "codex"),
+        self.env = dict(os.environ, PYTHONUTF8="1", CODEX_HOME=str(self.root / "codex"),
                         CLAUDE_CONFIG_DIR=str(self.root / "claude"))
 
     def cmd(self, *args, ok=True, stdin="", cwd=KIT):
-        proc = subprocess.run(args, cwd=cwd, env=self.env, input=stdin, text=True, capture_output=True)
+        proc = subprocess.run(args, cwd=cwd, env=self.env, input=stdin, text=True, encoding="utf-8", capture_output=True)
         self.assertEqual(proc.returncode == 0, ok, proc.stderr + proc.stdout)
         return proc.stdout
 
@@ -118,7 +118,7 @@ class InstallTests(unittest.TestCase):
             self.assertIsNone(z.testzip())
             z.extractall(self.root / "expanded")
         extracted, = (self.root / "expanded").iterdir()
-        self.install("--guided","--apply",stdin="shareable\nn\n",cwd=extracted)
+        self.install("--guided","--apply",stdin="1\nshareable\nn\n",cwd=extracted)
         self.assertTrue((self.project / "AGENTS.md").is_file())
         (extracted / "README.md").write_text("unreviewed")
         with self.assertRaises(ValueError):
@@ -178,6 +178,18 @@ class InstallTests(unittest.TestCase):
         result = self.tool("Tools/workflow.py", "run", "--session", "a", "--job", "test")
         self.assertIn("123", result)
         self.tool("Tools/workflow.py", "release", "--session", "a")
+
+    def test_language_is_local_and_preserved(self):
+        self.install("--guided","--apply",stdin="2\nshareable\nні\n")
+        self.assertEqual(self.tool("Tools/workflow.py","language").strip(),"uk")
+        self.assertNotIn("language", (self.project / "gamekit.json").read_text())
+        out = self.install("--guided","--apply",stdin="3\nshareable\nнет\n")
+        self.assertIn("Профиль",out)
+        self.assertEqual(self.tool("Tools/workflow.py","language").strip(),"ru")
+        self.update("--apply")
+        self.assertEqual(self.tool("Tools/workflow.py","language").strip(),"ru")
+        self.install("--language","Polski","--apply")
+        self.assertEqual(self.tool("Tools/workflow.py","language").strip(),"Polski")
 
     def test_privacy_patterns(self):
         for value in ("/" + "Users/" + "owner/game", "person" + "@" + "mail.invalid",

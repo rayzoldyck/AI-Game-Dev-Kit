@@ -1,5 +1,9 @@
 # Release history
 
+## 1.2.0
+
+Guided setup asks which language to use. Assistants follow each contributor's local choice. Added Ukrainian and Russian setup prompts and reminders. Database handles now close explicitly on Windows.
+
 ## 1.1.0
 
 The default setup works without an engine. Projects can name their engine and register test and build commands. Setup includes Windows, Linux and macOS instructions. The optional Unity adapter selects the host desktop target. The core test matrix exercises all three operating systems.

@@ -13,7 +13,7 @@ import usage_collect as usage
 
 class ReminderTests(unittest.TestCase):
     def setUp(self):
-        levels = patch.multiple(reminders, THRESHOLDS=(100000, 150000, 200000), WINDOW_PERCENT=85)
+        levels = patch.multiple(reminders, local=lambda: {}, THRESHOLDS=(100000, 150000, 200000), WINDOW_PERCENT=85)
         levels.start()
         self.addCleanup(levels.stop)
         folder = tempfile.TemporaryDirectory()
