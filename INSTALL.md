@@ -1,59 +1,91 @@
-# Setup and upgrades
+# Install AI Game Dev Kit from a terminal
 
-First ask which language to use. Offer English, Українська, Русский and a free choice. Wait for the answer, then guide the owner in that language. Use --language en, --language uk, --language ru or a language name with setup.py. The guided prompts and native context warnings include English, Ukrainian and Russian. Other languages use English tool prompts with assistant translation. Shared reference files and diagnostic output remain in English. The selection lives in local Git metadata and can be changed by rerunning setup with --language and --apply.
+Use these steps once per game. If you prefer Codex or Claude Code to run the commands, follow [Install with your assistant](README.md#install-with-your-assistant).
 
-Keep the extracted kit separate from the game. Open Terminal in the extracted kit directory or ask the assistant to run these commands. No package installation, GitHub account, network call, editor launch or global configuration change is part of setup.
+## 1. Check Python and Git
 
-## 1. Choose the project
+Open PowerShell on Windows or Terminal on macOS or Linux. Run `git --version` and check for **2.31 or newer**. Then run the Python command for your system.
 
-Use a separate empty directory or the root of a reviewed Git project. Start with the generic workflow or give your engine a name, such as Godot, Unreal or a custom engine. New projects need an engine decision from the owner. Setup initializes an empty folder on main. It never installs an engine or creates assets. For existing games review ignore rules, close the editor and initialize Git first. Keep each project outside other Git repositories.
+| System | Command | Required version |
+|---|---|---|
+| Windows | `python --version` | Python 3.10 or newer |
+| macOS or Linux | `python3 --version` | Python 3.10 or newer |
 
-| Host | Preview a generic installation |
-|---|---|
-| Windows PowerShell | `python -B setup.py "../My Game"` |
-| Linux or macOS | `python3 -B setup.py "../My Game"` |
+If either command is missing or too old, install [Python](https://www.python.org/downloads/) or [Git](https://git-scm.com/downloads), reopen the terminal and check again.
 
-Use the Python 3.10+ command available on your machine for all examples below. The optional hooks expect `python` on Windows and `python3` on other hosts. Review the hook commands when moving between operating systems.
+## 2. Open the extracted kit
 
-## 2. Preview
+Download the versioned ZIP under **Assets** on the [latest release](https://github.com/rayzoldyck/AI-Game-Dev-Kit/releases/latest) and extract it. Open a terminal in the folder containing `setup.py`. Keep the kit and game folders separate. The commands below assume this layout:
 
-```sh
-python3 -B setup.py "../My Game" --guided
+```text
+Projects/
+  AI-Game-Dev-Kit-1.2.1/    ← run setup.py here
+  My Game/                  ← your game files go here
 ```
 
-For an assistant or a repeatable command, use explicit options. Replace the sample path with your project. Omit --engine for the generic workflow. Use --engine godot or another name for a named project. Only --engine unity installs the optional Unity adapter.
+For a new game, `My Game` can be empty or the installer can create it. Choose a location outside any other Git repository. For an existing game, save your work, close the editor and use the root of the game's own Git repository. If it doesn't have one yet, review its ignore rules and initialize Git there first. Replace `"../My Game"` in the commands with the path to your game, keeping the quotes.
 
-```sh
-python3 -B setup.py "../My Game" --engine generic --profile shareable
-python3 -B setup.py "../My Game" --engine generic --profile shareable --apply
-```
+## 3. Preview the installation
 
-The first command previews. Run the second only after approving the changes. A name collision blocks installation. Review existing instructions, hooks and settings before integrating. Never overwrite them just to pass setup. The installer refuses links and active kit writer locks. A blocked Unity process check must be resolved before applying.
-
-## 3. Select local preferences
-
-| Choice | Result |
+| System | Run from the extracted kit |
 |---|---|
-| --profile shareable | Default. Tracking and automatic push preference off |
-| --profile personal | Enables local tracking by default on first selection. No automatic push permission |
-| --tracking or --no-tracking | Enable local hooks or stop collection without deleting history |
-| --notes "/path/to/folder" | Optional existing Obsidian project folder outside the game |
-| --editor "/path/to/Unity" | Optional executable matching the approved Unity version |
-| --auto-push or --no-auto-push | Records a preference for the assistant. Only a separately approved private remote and branch may be used |
+| Windows | `python -B setup.py "../My Game" --guided` |
+| macOS or Linux | `python3 -B setup.py "../My Game" --guided` |
 
-Guided setup explicitly asks about tracking. Repeat your selected options with --apply. For example, to request a personal preview run `python3 -B setup.py "../My Game" --engine generic --profile personal --tracking`.
+On a first install, the wizard asks these questions in order.
 
-Local choices live under the Git metadata directory in gamekit-local.json. Run setup.py again with the desired local flags to reconfigure. Switching profiles resets machine-specific preferences. When tracking is enabled the hook files become managed project files. Disabling tracking leaves those files in place and prevents collection. Collaborators and fresh clones without local consent default to disabled. Keep the hook commands under review and approve trust only in clients you use. The kit never copies global settings, access tokens, identity or sandbox permissions.
+| Prompt | What to enter |
+|---|---|
+| Language | Enter `1` for English, `2` for Українська, `3` for Русский, or type another language name. Other languages use English tool prompts and your assistant can translate. |
+| Profile | Press Enter for `shareable`, the default for a shared project. |
+| Allow local chat logs? | Press Enter to leave tracking off. Choose yes if you want token usage and context reminders based on your local chat logs. |
+| Engine | Enter your existing engine name, such as `godot` or `unreal`. Press Enter for `generic` if you haven't chosen one. Enter `unity` to include the Unity adapter. |
 
-## 4. Verify and start
+Check the printed game path, preferences and file list. The preview ends with a message asking you to repeat with `--apply`. If setup reports a conflict, review the named file before proceeding.
 
-From the game directory run `git status --short`, `python3 -B Tools/workflow.py check` and `python3 -B -m unittest discover -s Tools`. Follow Tools/README.md for the lock, optional usage checks, test evidence and exports. Check PROJECT.md, STATUS.md and MILESTONES.md with the owner. Commit the reviewed managed files including .gamekit/managed.json when authorized. Never add local usage records. Start a fresh Codex or Claude Code session in the game folder.
+## 4. Apply the preview
 
-## Upgrade from a newer extracted kit
+Run the command for your system and **give the same answers** as in the preview.
+
+| System | Run from the extracted kit |
+|---|---|
+| Windows | `python -B setup.py "../My Game" --guided --apply` |
+| macOS or Linux | `python3 -B setup.py "../My Game" --guided --apply` |
+
+On a fresh install, the final message reports how many files were applied. Setup creates a local Git repository for a new game. You decide when to commit or push.
+
+## 5. Verify and start your first session
+
+In the same terminal, run `cd "../My Game"` (use your actual game path), then `git status --short` to review the added files. Run both checks from this **game folder**.
+
+| System | Check the workspace | Test the installed tools |
+|---|---|---|
+| Windows | `python -B Tools/workflow.py check` | `python -B -m unittest discover -s Tools` |
+| macOS or Linux | `python3 -B Tools/workflow.py check` | `python3 -B -m unittest discover -s Tools` |
+
+When the workspace check succeeds and the tests end in `OK`, open a fresh Codex or Claude Code chat in the game folder. Ask it to read the project instructions and help you fill in `PROJECT.md`. Review the new files, including `.gamekit/managed.json`, before committing them.
+
+## If setup stops
+
+- **Python can't open setup.py.** Open the extracted folder containing the file. Some ZIP tools create an extra folder level.
+- **Setup asks for an empty directory or a Git repo.** Check the printed path. For a new game choose an empty, separate folder. For existing files, use the root of a reviewed Git project.
+- **An existing file conflicts.** Read the named instructions or settings with your assistant and agree on what to preserve before retrying.
+- **A writer lock or editor check blocks setup.** Finish the active work and close the editor, then rerun the preview.
+
+## Change preferences or upgrade later
+
+From the extracted kit, run `setup.py --help` with the same Python command as above to see options for language, tracking, notes and editor paths. Repeat setup with the desired options, preview first, then apply. Local preferences are stored in Git metadata. Disabling tracking stops collection and preserves earlier records.
+
+To upgrade, commit your current work and extract the newer release into a separate folder. From that folder run the following commands, replacing `python3` with `python` on Windows.
 
 ```sh
 python3 -B update.py "../My Game" --diff
+```
+
+Review the diff. If you approve it, run:
+
+```sh
 python3 -B update.py "../My Game" --apply
 ```
 
-Review the diff first and commit existing work before updating. The manifest tracks managed instructions, tools and enabled integrations. Local edits or missing managed files stop the update before writing. Move intended project-specific rules into PROJECT.md with approval and reconcile managed files manually. Retired files remain for review. Updates preserve project records, gamekit.json, local preferences and usage history. Run setup.py after updating to opt into features. Recover through a reviewed new Git revert commit if necessary. No history is rewritten.
+Repeat the verification steps from the game folder. Updates preserve project records and local preferences. If an edited or missing managed file blocks an upgrade, review it with your assistant and put project-specific instructions in `PROJECT.md` before retrying.

@@ -1,5 +1,9 @@
 # Release history
 
+## 1.2.1
+
+Rewrote the installation guide with a copyable assistant prompt, terminal commands for each platform, and checks for a successful install.
+
 ## 1.2.0
 
 Guided setup asks which language to use. Assistants follow each contributor's local choice. Added Ukrainian and Russian setup prompts and reminders. Database handles now close explicitly on Windows.

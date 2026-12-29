@@ -1,38 +1,24 @@
 # AI Game Dev Kit
 
-Plan, build, test and hand over game projects with Codex, Claude Code or both. Use your existing engine, a custom toolchain or no engine at all. The core runs on Python and Git. Start with the same project rules on Windows, Linux and macOS.
+Give Codex, Claude Code or both a shared set of rules for planning, testing and handing over work on your game. You can use the kit on Windows, macOS or Linux with any engine, or choose an engine later.
 
-**Quick start** · Download the versioned ZIP from [Releases](https://github.com/rayzoldyck/AI-Game-Dev-Kit/releases), extract it outside the project and follow [the setup guide](INSTALL.md). You need Python 3.10+ and Git 2.31+. No engine installation is required to try the workflow.
+## Install with your assistant
 
-## Choose your language
+1. **Check what you need.** Install Git 2.31 or newer, Python 3.10 or newer, and the assistant you want to use.
+2. **Download the kit.** Open the [latest release](https://github.com/rayzoldyck/AI-Game-Dev-Kit/releases/latest). Under **Assets**, download the file named `AI-Game-Dev-Kit-<version>.zip`. Extract it beside your game folder. Inside the extracted kit, find the folder containing `setup.py` and copy its path.
+3. **Open your game folder** in Codex or Claude Code. For a new game, create an empty folder first. For an existing game, open the folder at the root of its Git repository.
+4. **Paste this message**, replacing the text in brackets with the path you copied.
 
-Run `python3 -B setup.py "../My Game" --guided` (Windows: `python`). The first question selects your working language. Each person chooses independently.
+   > Help me install AI Game Dev Kit from "[path to extracted kit]" into this game folder. First ask which language I want: English, Українська, Русский, or another language. Continue in my language. Follow INSTALL.md. Use the shareable profile with tracking off. Keep my existing engine, or use generic if I haven't chosen one. Show me the target folder, files and any conflicts. Wait for my GO before applying. Then run the verification steps and tell me whether they passed.
 
-**Українська.** Розпакуйте ZIP за межами гри. Попросіть асистента прочитати INSTALL.md, працювати українською й показати зміни перед GO. У майстрі виберіть 2.
+5. **Review the preview.** Check the game folder and proposed files. If they look right, reply `GO`. After verification passes, start a fresh chat in the **game folder** and ask the assistant to help fill in `PROJECT.md`.
 
-**Русский.** Распакуйте ZIP вне папки игры. Попросите ассистента прочитать INSTALL.md, работать на русском и показать изменения до GO. В мастере выберите 3.
+**Prefer the terminal?** Follow the [step-by-step installation guide](INSTALL.md). It also covers existing projects, optional tracking and upgrades.
 
-## Start a project
+## Share the kit
 
-Unzip the kit **outside** your game. Open the game folder in your assistant. Give it the extracted folder's location and paste the following.
+Send a friend the release link or the versioned ZIP. They can use their own assistant, project folder and language.
 
-> First ask which language to use. Offer English, Українська, Русский or another language. Continue in my choice. Read the kit's INSTALL.md. Ask about my game, recommend an engine and agree on a version with me. Use the shareable profile unless I request personal settings. Show the installer preview, permissions and conflicts. Wait for GO before applying. Keep my Git identity and existing project notes. Verify the installation. Ask before sending anything online.
+## After setup
 
-For your own projects, choose the personal profile if you want local transcript usage metrics and context reminders. Start a fresh session in the game folder after setup. Read [INSTALL.md](INSTALL.md) for manual setup, updates and troubleshooting.
-
-## What you get
-
-- Shared assistant instructions with an approval step, milestones, playtest gates, bug investigation, reviews, handovers and model selection.
-- Editable project records and a tuning and disclosure log. Keep project preferences in PROJECT.md so upgrades preserve them.
-- One-writer checks, targeted file reads, grouped commands with full logs, optional transcript metrics and fresh-chat reminders.
-- Test and build commands you configure for any engine. Optional integrations include Unity desktop builds and Obsidian notes.
-
-## Share one file
-
-Send the versioned ZIP only. It contains the reviewed source kit, instructions, blank templates and tests. No Git history, configured projects, local profiles, credentials, editor, game content or account access are needed. Each recipient supplies their own clients and selects their own permissions. Review the contents before using the kit with a private project.
-
-## Maintain the kit
-
-Run `python3 -B -m unittest discover -s tests` and `python3 -B -m unittest discover -s Tools`. Build a new archive with `python3 -B bundle.py /path/to/new.zip`. The packer accepts only an explicit inventory of reviewed text sources, rejects links, checks common private data patterns and verifies hashes against release-manifest.json. It refuses to overwrite an existing archive.
-
-For a new version review every change, update VERSION and CHANGELOG.md, review the file list in bundle.py, and regenerate the manifest only after review. Run both suites, install the extracted ZIP in a clean project, and publish the matching checksum. The manifest detects accidental changes. Obtain the ZIP and its checksum from a trusted sender.
+Keep game-specific rules in `PROJECT.md`, milestone goals in `MILESTONES.md` and current progress in `STATUS.md`. See the [workflow tools](Tools/README.md) for everyday commands. The [Unity adapter](Engines/Unity/UNITY.md) and [Obsidian notes](Integrations/Obsidian/README.md) are optional.
