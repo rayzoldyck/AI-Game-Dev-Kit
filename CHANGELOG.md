@@ -1,5 +1,9 @@
 # Release history
 
+## 1.4.1
+
+Updates warn about missing Codex events when local tracking is on. Preview repairs with `update.py PROJECT --repair-codex-hooks --diff`. Setup checks all five event registrations after installation.
+
 ## 1.4.0
 
 Run the release ZIP from the game folder. After the workspace, tool tests and managed files pass verification, setup removes the ZIP and its temporary installer folder. Failed verification keeps both for retry.

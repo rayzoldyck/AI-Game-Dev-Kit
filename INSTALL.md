@@ -87,3 +87,17 @@ python3 -B update.py "../My Game" --apply
 ```
 
 Repeat the verification steps from the game folder. Updates preserve project records and local preferences. If an edited or missing managed file blocks an upgrade, review it with your assistant and put project-specific instructions in `PROJECT.md` before retrying.
+
+### Repair missing Codex events
+
+With local tracking on, updates list missing Codex events even when the manifest has `"hooks": false`. That flag means setup skipped managing the hook templates. A local tracking preference alone does not change it during an update.
+
+From the extracted kit, preview the update and repair together. On Windows use `python` in place of `python3`.
+
+```sh
+python3 -B update.py "../My Game" --repair-codex-hooks --diff
+```
+
+Review the commands before repeating with `--apply`. Repair adds missing events from the template and preserves existing commands. A customized Codex file stays under your control. Repair does not opt you into Claude hooks. Normal managed updates still apply.
+
+Check SessionStart, UserPromptSubmit, Stop, SessionEnd and Interrupt in Codex Settings → Hooks. The installer checks for command entries only. Review trust prompts and confirm the Python launcher works on your machine.

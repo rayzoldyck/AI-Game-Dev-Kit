@@ -58,12 +58,59 @@ def replace(path, data):
              (0o600 if path.name == LOCAL else 0o755 if path.suffix == ".py" else 0o644))
     os.replace(tmp.name, path)
 
+CODEX = ".codex/hooks.json"
+
+def missing_events(content, expected):
+    config = json.loads(content) if content is not None else {}
+    events = config.get("hooks", {}) if isinstance(config, dict) else None
+    if not isinstance(events, dict):
+        raise ValueError("Expected a Codex hooks object")
+    missing = []
+    for event in expected:
+        groups = events.get(event, [])
+        if not isinstance(groups, list) or any(
+            not isinstance(group, dict) or not isinstance(group.get("hooks"), list)
+            for group in groups
+        ):
+            raise ValueError(f"Invalid Codex hook groups for {event}")
+        if not any(isinstance(handler, dict) and handler.get("type") == "command"
+                   and isinstance(handler.get("command"), str) and handler["command"].strip()
+                   for group in groups for handler in group["hooks"]):
+            missing.append(event)
+    return config, missing
+
+def repair_codex(config, missing, expected):
+    events = config.setdefault("hooks", {})
+    # Reuse a Windows Python launcher only. Never copy arbitrary shell commands.
+    launchers = set()
+    for event in expected:
+        for group in events.get(event, []):
+            for handler in group["hooks"]:
+                if not isinstance(handler, dict):
+                    continue
+                command = handler.get("command")
+                if isinstance(command, str) and "usage.py" in command:
+                    match = re.match(r"^(py -3(?:\.\d+)?(?: -X utf8)?) -B ", command)
+                    if match:
+                        launchers.add(match[1])
+    for event in missing:
+        groups = expected[event]
+        if len(launchers) == 1:
+            for group in groups:
+                for handler in group["hooks"]:
+                    handler["command"] = re.sub(r"^python3? -B ", next(iter(launchers)) + " -B ", handler["command"])
+        events.setdefault(event, []).extend(groups)
+    return encode(config)
+
 def main(update=False, archive=None):
     parser = argparse.ArgumentParser(description=__doc__)
     if archive is None:
         parser.add_argument("project", type=Path)
     parser.add_argument("--apply", action="store_true", help="Write the previewed changes")
     parser.add_argument("--diff", action="store_true", help="Include text diffs of changed managed files")
+    if update:
+        parser.add_argument("--repair-codex-hooks", action="store_true",
+                            help="Add missing Codex events when local tracking is enabled")
     if not update:
         parser.add_argument("--profile", choices=["personal", "shareable"])
         parser.add_argument("--engine", help="Engine name, generic, or unity for the optional adapter")
@@ -163,6 +210,27 @@ def main(update=False, archive=None):
                 prefs[field] = str(path)
     hooks = bool(prior.get("hooks") or (not update and prefs.get("tracking")))
     files = package(data, engine, hooks)
+    if prior.get("hooks") and CODEX not in prior["managed"]:
+        files.pop(CODEX, None)
+    repair = update and args.repair_codex_hooks
+    tracking = bool(prefs.get("tracking"))
+    if repair and not tracking:
+        parser.error("Enable local tracking before repairing Codex hooks")
+    patch = None
+    if tracking:
+        codex = target(root, CODEX)
+        current = read(codex)
+        expected = json.loads(package(data, engine, True)[CODEX])["hooks"]
+        config, missing = missing_events(current, expected)
+        if missing and (update or current is not None):
+            print("WARNING: Missing Codex hooks:", ", ".join(missing))
+            if not repair:
+                print("Preview with update.py PROJECT --repair-codex-hooks --diff")
+        if repair and missing:
+            patch = repair_codex(config, missing, expected)
+            # Keep custom files outside template management on later updates.
+            if patch != files.get(CODEX):
+                files.pop(CODEX, None)
     hashes = {n: hashlib.sha256(v).hexdigest() for n,v in files.items()}
     old = prior.get("managed", {})
     changes, conflicts = {}, []
@@ -173,6 +241,8 @@ def main(update=False, archive=None):
         print("INIT Git main, no remote")
     def propose(path, content, managed=False):
         before = read(path)
+        if patch is not None and path == codex and before != current:
+            parser.error("Codex hooks changed during preview")
         if before == content:
             return
         if managed:
@@ -182,12 +252,14 @@ def main(update=False, archive=None):
                 conflicts.append(name)
                 return
         print("ADD" if before is None else "UPDATE", path)
-        if before is not None and args.diff and managed:
-            print("".join(difflib.unified_diff(before.decode().splitlines(True),
+        if args.diff and (before is not None and managed or path == root / CODEX):
+            print("".join(difflib.unified_diff((before or b"").decode().splitlines(True),
                   content.decode().splitlines(True), "installed", "proposed")), end="")
         changes[path] = before, content
+    if patch is not None and CODEX not in files:
+        propose(codex, patch)
     for name, content in sorted(files.items()):
-        propose(target(root, name), content, True)
+        propose(target(root, name), content, not (name == CODEX and patch is not None))
     for name in sorted(old.keys() - files.keys()):
         print("RETAIN retired file for review", name)
     if not prior:
@@ -207,7 +279,18 @@ def main(update=False, archive=None):
     propose(state, encode(dict(version=VERSION, managed=hashes, engine=engine, hooks=hooks)))
     if conflicts:
         parser.error("No writes. Review local changes or collisions: " + ", ".join(conflicts))
+    def verify_hooks():
+        if tracking:
+            _, absent = missing_events(read(codex), expected)
+            if absent:
+                print("WARNING: Still missing Codex hooks:", ", ".join(absent))
+                if repair or CODEX in files:
+                    raise ValueError("Codex hook verification failed")
+            else:
+                print("Verified Codex hook commands:", ", ".join(expected))
+
     if not changes:
+        verify_hooks()
         print("Already current")
         return args.apply
     if not args.apply:
@@ -231,6 +314,7 @@ def main(update=False, archive=None):
             raise ValueError("Target changed. Preview again.")
         for path, (_, content) in changes.items():
             replace(path, content)
+        verify_hooks()
         print(len(changes), say("files applied. Review git status. No commit or push performed.",
             "файлів оновлено. Перевірте git status. Зміни не зафіксовано й не надіслано.",
             "файлов обновлено. Проверьте git status. Изменения не зафиксированы и не отправлены."))

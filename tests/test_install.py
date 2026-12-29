@@ -57,6 +57,52 @@ class InstallTests(unittest.TestCase):
         self.tool("Tools/usage.py", "collect", ok=False)
         self.assertEqual(self.tool("Tools/usage.py","hook","--assistant","Codex",stdin="{}").strip(), "{}")
 
+    def test_unmanaged_windows_hook_repair(self):
+        self.install("--apply")
+        local = self.project / ".git/gamekit-local.json"
+        local.write_text(json.dumps(dict(json.loads(local.read_text()), tracking=True)))
+        path = self.project / ".codex/hooks.json"
+        path.parent.mkdir()
+        command = 'py -3.12 -X utf8 -B C:/Projects/Game/Tools/usage.py hook --assistant "Codex"'
+        group = {"hooks": [{"type": "command", "command": command, "timeout": 30}]}
+        original = {"hooks": {k: [group] for k in ("SessionStart", "UserPromptSubmit", "Stop", "PreToolUse")},
+                    "description": "Keep this"}
+        path.write_text(json.dumps(original))
+        before = path.read_bytes()
+        self.assertIn("SessionEnd, Interrupt", self.update("--apply"))
+        self.assertIn("SessionEnd", self.update("--repair-codex-hooks", "--diff"))
+        self.assertEqual(before, path.read_bytes())
+        self.assertIn("Verified Codex", self.update("--repair-codex-hooks", "--apply"))
+        result = json.loads(path.read_bytes())
+        for event in ("SessionEnd", "Interrupt"):
+            handler = result["hooks"].pop(event)[0]["hooks"][0]
+            self.assertEqual(handler["timeout"], 3)
+            self.assertTrue(handler["command"].startswith("py -3.12 -X utf8 -B "))
+        self.assertEqual(result, original)
+        self.assertFalse((self.project / ".claude").exists())
+        self.assertIn("Already current", self.update("--repair-codex-hooks", "--apply"))
+        self.assertIn("Already current", self.update("--apply"))
+
+    def test_repair_requires_tracking(self):
+        self.install("--apply")
+        self.update("--repair-codex-hooks", "--apply", ok=False)
+        self.assertFalse((self.project / ".codex").exists())
+
+    def test_managed_hook_repair_and_invalid_input(self):
+        self.assertIn("Verified Codex", self.install("--tracking", "--apply"))
+        path = self.project / ".codex/hooks.json"
+        data = json.loads(path.read_bytes())
+        data["hooks"]["Interrupt"] = []
+        data["hooks"]["Stop"][0]["hooks"][0]["command"] = "custom"
+        path.write_text(json.dumps(data))
+        self.update("--apply", ok=False)
+        self.update("--repair-codex-hooks", "--apply")
+        self.assertIn("Already current", self.update("--apply"))
+        self.assertEqual(json.loads(path.read_bytes())["hooks"]["Stop"], data["hooks"]["Stop"])
+        path.write_text('{"hooks": null}')
+        self.update("--repair-codex-hooks", "--apply", ok=False)
+        self.assertEqual(path.read_text(), '{"hooks": null}')
+
     def test_conflict_and_preserved_notes(self):
         self.install("--apply")
         status = self.project / "STATUS.md"
