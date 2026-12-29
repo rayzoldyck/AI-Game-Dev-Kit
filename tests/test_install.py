@@ -113,7 +113,7 @@ class InstallTests(unittest.TestCase):
         archive = self.root / "bundle.zip"
         self.cmd(sys.executable,"-B","bundle.py",archive)
         with zipfile.ZipFile(archive) as z:
-            self.assertEqual({str(Path(*Path(p).parts[1:])) for p in z.namelist()},
+            self.assertEqual({Path(*Path(p).parts[1:]).as_posix() for p in z.namelist()},
                              set(bundle.FILES) | {bundle.INDEX})
             self.assertIsNone(z.testzip())
             z.extractall(self.root / "expanded")
