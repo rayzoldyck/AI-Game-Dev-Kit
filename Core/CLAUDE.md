@@ -44,4 +44,8 @@ Follow HANDOVER.md. Keep historical facts in the appropriate log and link from S
 
 ## Review a working step
 
+When planning work or reassessing a failed fix, suggest read-only sub-agents if an independent check could change the decision. Examples include competing explanations for a bug, repeated failures, risky architecture changes and milestone audits. In one sentence, recommend the fewest reviewers needed, give each a distinct question and explain the benefit. Skip routine work and repeat the suggestion only if the risk changes.
+
+Start sub-agents only at the owner's explicit request. Otherwise continue authorized work solo within the project's stop rules. Reviewers may inspect code and existing evidence. Only the lead edits files, runs the editor, verifies findings and reports the combined result.
+
 Use the shared review command in Tools/README.md under your own writer lock. Inspect the whole diff, untracked files and indirect effects. Keep project approval and test requirements in force.

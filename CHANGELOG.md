@@ -1,5 +1,9 @@
 # Release history
 
+## 1.7.1
+
+Your assistant now suggests a second opinion when it could change a decision. It explains what each reviewer would check and starts read-only sub-agents only when you ask.
+
 ## 1.7.0
 
 Say "update the kit" to get a new version. The update shows what is new, asks about every kit file you changed (keep yours, take the new one or combine both), saves the old files and can be undone. You can also stop updates and keep all rules and tools, rejoin later, or remove the kit. Versions before 1.7.0 need one manual update first.
