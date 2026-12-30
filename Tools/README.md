@@ -16,6 +16,23 @@ The runner splits quoted arguments without shell expansion. It runs every comman
 
 The sibling folder `.gamekit-data/<project folder>/` holds jobs, usage and test results. Never share it. Use distinct project folders. If moving or renaming a project, review and migrate this data separately. `workflow.py cleanup` lists sizes and never removes anything. With a configured notes folder and an active lock use `workflow.py notes --session task-001` to export STATUS.md.
 
+## Update or leave the kit
+
+Say "update the kit" to your assistant, or run the commands yourself. The tool contacts GitHub only when you run `check` or `preview`, and sends nothing about your project. Release your writer lock first.
+
+| Command after `python3 -B Tools/update_kit.py` | Result |
+|---|---|
+| `check` | Shows your version and the newest one |
+| `preview` | Downloads and checks the new version, then shows what is new and which files change. `--zip PATH` uses a release ZIP you already have |
+| `choose --file CLAUDE.md --keep mine` | Records your choice for a file you changed: `mine`, `new` or `combined` |
+| `apply` | Installs after GO. Stops if a choice is missing, and asks for it in a terminal |
+| `undo` | Restores the files from before the last update |
+| `leave` | Stops updates. All rules, tools and notes stay |
+| `rejoin` | Turns updates on again |
+| `remove` | Lists the kit files it would delete. Deletes them only with the printed code. Your game, notes and changed files stay |
+
+`preview` prints the path of a combined draft for each changed file. If both sides changed the same lines, resolve the marked lines in that draft. `choose` shows the combined result before you apply it. A file you keep or combine stays yours, and you are asked again only when the kit has a new version of it. Old files are saved in `.gamekit-data/<project folder>/updates/backups`. The checksum finds damaged downloads. It cannot prove who published them.
+
 ## Test and build with any engine
 
 Put commands in the commands object in gamekit.json. Each entry is an argument array. No shell expansion occurs. Use forward slashes in portable paths. The special first argument {python} selects the interpreter running the tool. For example, configure a test job for your own tests and an optional engine check.

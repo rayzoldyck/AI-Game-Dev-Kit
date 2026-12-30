@@ -22,6 +22,10 @@ Send a friend the release link or the versioned ZIP. They can use their own assi
 
 Keep game-specific rules in `PROJECT.md`, milestone goals in `MILESTONES.md` and current progress in `STATUS.md`. See the [workflow tools](Tools/README.md) for everyday commands. The [Unity adapter](Engines/Unity/UNITY.md) and [Obsidian notes](Integrations/Obsidian/README.md) are optional.
 
+## Update, leave or remove the kit
+
+Say **"update the kit"** to your assistant. It shows what is new, asks about every kit file you changed, and installs after your GO. You can undo an update, stop updates and keep all rules and tools, or remove the kit. See [Update or leave the kit](Tools/README.md#update-or-leave-the-kit). Versions before 1.7.0 need [one manual update](INSTALL.md#change-preferences-or-upgrade-later) first.
+
 ## License
 
 The kit is available under the [MIT License](LICENSE). You may use, change and share it, including in commercial games. Keep the license notice with copies of the kit.

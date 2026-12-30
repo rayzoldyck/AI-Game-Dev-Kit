@@ -30,6 +30,10 @@ Run `python3 -B Tools/workflow.py check`. Review branch, HEAD, staged, unstaged 
 
 Keep changes small. Avoid unrelated refactoring, extra features, engine upgrades and new services. Ask before changing saves, core controls, external dependencies, release targets, store pages or licensing. Use one tuning source with named units, bounds and defaults. Record changes and evidence in CHANGELOG-tuning.md. Keep credentials, private transcripts, personal paths and raw creative sources out of Git. Keep games separate. Never delete, rename or move owner files without explicit approval. For deletion, list size and recovery, then ask ARE YOU SURE? Tool-owned disposable copies and the current writer's marker are exempt.
 
+## Update the kit
+
+Only when the owner asks, follow "Update or leave the kit" in Tools/README.md. Show what is new and wait for GO. For every kit file they changed, explain both versions in plain language and ask: keep mine, take the new one or combine both. Never choose for them. Show a combined version before using it.
+
 ## Git and delivery
 
 Review the full diff, HEAD and status before committing. Stage approved files only. Commit one verified change with a prefix such as [feature], [gameplay], [bug], [art], [audio], [ui], [tests], [tools] or [docs]. Preserve owner identity and credit the assistant. Never rewrite history, force-push, publish a repository or send material externally without approval.

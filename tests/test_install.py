@@ -109,6 +109,12 @@ class InstallTests(unittest.TestCase):
         status.write_text("Player feedback")
         rules = self.project / "CLAUDE.md"
         rules.write_text("Custom")
+        self.assertIn("KEEP yours CLAUDE.md", self.update("--apply"))
+        self.assertEqual(rules.read_text(), "Custom")
+        path = self.project / ".gamekit/managed.json"
+        state = json.loads(path.read_text())
+        state["managed"]["CLAUDE.md"] = "earlier kit version"
+        path.write_text(json.dumps(state))
         self.update("--apply", ok=False)
         self.assertEqual(status.read_text(), "Player feedback")
         self.assertEqual(rules.read_text(), "Custom")
@@ -306,6 +312,212 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(self.tool("Tools/workflow.py","language").strip(),"ru")
         self.install("--language","Polski","--apply")
         self.assertEqual(self.tool("Tools/workflow.py","language").strip(),"Polski")
+
+    def release(self, version, edits):
+        """Package a newer kit with the given text changes."""
+        kit = self.root / ("kit-" + version)
+        for name in bundle.FILES:
+            path = kit / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes((KIT / name).read_bytes())
+        notes = (kit / "CHANGELOG.md").read_text().split("\n", 1)[1]
+        edits = dict(edits, VERSION=version + "\n", **{"CHANGELOG.md": f"# Release history\n\n## {version}\n\nNews {version}\n" + notes})
+        for name, text in edits.items():
+            (kit / name).write_bytes(text.encode())
+        (kit / bundle.INDEX).write_text(json.dumps(
+            {n: hashlib.sha256((kit / n).read_bytes()).hexdigest() for n in bundle.FILES}))
+        archive = self.root / f"AI-Game-Dev-Kit-{version}.zip"
+        self.cmd(sys.executable, "-B", "bundle.py", archive, cwd=kit)
+        return archive
+
+    def kit(self, *args, **kwargs):
+        return self.tool("Tools/update_kit.py", *args, **kwargs)
+
+    def stopped(self, *args):
+        proc = subprocess.run([sys.executable, "-B", "Tools/update_kit.py", *map(str, args)], cwd=self.project,
+                              env=self.env, input="", text=True, encoding="utf-8", capture_output=True)
+        self.assertNotEqual(proc.returncode, 0, proc.stdout)
+        self.assertNotIn("Traceback", proc.stderr)
+        return proc.stderr
+
+    def snapshot(self):
+        return {p.relative_to(self.project).as_posix(): p.read_bytes() for p in self.project.rglob("*")
+                if p.is_file() and ".git" not in p.relative_to(self.project).parts}
+
+    def ready(self):
+        """Install the current kit and remember its release, as a downloaded update does."""
+        self.install("--apply")
+        version = (KIT / "VERSION").read_text().strip()
+        path = self.root / ".gamekit-data/New Game/updates/releases" / f"AI-Game-Dev-Kit-{version}.zip"
+        path.parent.mkdir(parents=True)
+        self.cmd(sys.executable, "-B", "bundle.py", path)
+        (self.project / "game.txt").write_text("my game")
+        (self.project / "PROJECT.md").write_text("my notes")
+        return (KIT / "Core/AUDIT.md").read_text()
+
+    def test_kit_update_without_conflicts_and_undo(self):
+        audit = self.ready()
+        before = self.snapshot()
+        archive = self.release("9.0.0", {"Core/AUDIT.md": audit + "New check\n"})
+        self.assertIn("Run preview first", self.stopped("apply"))
+        shown = self.kit("preview", "--zip", archive)
+        for text in ("News 9.0.0", "UPDATE AUDIT.md", "Preview only"):
+            self.assertIn(text, shown)
+        self.assertNotIn("UPDATE PROJECT.md", shown)
+        self.assertEqual(self.snapshot(), before)
+        self.assertIn("Checks passed", self.kit("apply"))
+        self.assertEqual((self.project / "AUDIT.md").read_text(), audit + "New check\n")
+        self.assertEqual((self.project / "PROJECT.md").read_text(), "my notes")
+        self.assertIn("Already current", self.kit("preview", "--zip", archive))
+        (self.project / "AUDIT.md").write_text("later work")
+        self.assertIn("AUDIT.md", self.stopped("undo"))
+        self.assertEqual((self.project / "AUDIT.md").read_text(), "later work")
+        (self.project / "AUDIT.md").write_bytes((audit + "New check\n").encode())
+        self.kit("undo")
+        self.assertEqual(self.snapshot(), before)
+        self.assertIn("No update to undo", self.stopped("undo"))
+
+    def test_kit_update_asks_about_every_changed_file(self):
+        audit = self.ready()
+        names = ("AUDIT.md", "BUGFIX.md", "TESTING.md")
+        old = {n: (KIT / "Core" / n).read_text() for n in names}
+        mine = {n: text + "My rule\n" for n, text in old.items()}
+        for name, text in mine.items():
+            (self.project / name).write_bytes(text.encode())
+        (self.project / "HANDOVER.md").unlink()
+        handover = (KIT / "Core/HANDOVER.md").read_text()
+        first = self.release("9.0.0", dict({"Core/" + n: "Kit rule\n" + old[n] for n in names},
+                                          **{"Core/HANDOVER.md": handover + "Kit rule\n"}))
+        before = self.snapshot()
+        shown = self.kit("preview", "--zip", first)
+        for name in names:
+            self.assertIn("YOU CHANGED " + name, shown)
+        self.assertIn("YOU DELETED HANDOVER.md", shown)
+        self.assertIn("TESTING.md", self.stopped("apply"))
+        self.kit("choose", "--file", "AUDIT.md", "--keep", "mine")
+        self.kit("choose", "--file", "BUGFIX.md", "--keep", "new")
+        self.assertIn("+Kit rule", self.kit("choose", "--file", "TESTING.md", "--keep", "combined"))
+        self.assertIn("HANDOVER.md", self.stopped("apply"))
+        self.assertEqual(self.snapshot(), before)
+        self.kit("choose", "--file", "HANDOVER.md", "--keep", "mine")
+        self.kit("apply")
+        self.assertEqual((self.project / "AUDIT.md").read_text(), mine["AUDIT.md"])
+        self.assertEqual((self.project / "BUGFIX.md").read_text(), "Kit rule\n" + old["BUGFIX.md"])
+        self.assertEqual((self.project / "TESTING.md").read_text(), "Kit rule\n" + mine["TESTING.md"])
+        self.assertFalse((self.project / "HANDOVER.md").exists())
+        # The kit did not change these files again, so there is nothing to ask.
+        same = {"Core/" + n: "Kit rule\n" + old[n] for n in names}
+        same["Core/HANDOVER.md"] = handover + "Kit rule\n"
+        shown = self.kit("preview", "--zip", self.release("9.0.1", same))
+        self.assertNotIn("YOU ", shown)
+        self.assertIn("KEEP yours AUDIT.md", shown)
+        self.kit("apply")
+        self.assertEqual((self.project / "AUDIT.md").read_text(), mine["AUDIT.md"])
+        self.assertFalse((self.project / "HANDOVER.md").exists())
+        shown = self.kit("preview", "--zip", self.release("9.0.2", dict(same, **{"Core/AUDIT.md": "Newer\n" + audit})))
+        self.assertIn("YOU CHANGED AUDIT.md", shown)
+        self.assertNotIn("YOU CHANGED TESTING.md", shown)
+        self.assertNotIn("YOU DELETED", shown)
+
+    def test_kit_update_overlapping_edits_and_late_changes(self):
+        self.ready()
+        path = self.project / "AUDIT.md"
+        path.write_text("mine\n")
+        self.kit("preview", "--zip", self.release("9.0.0", {"Core/AUDIT.md": "kit\n"}))
+        self.assertIn("Resolve the marked lines", self.stopped("choose", "--file", "AUDIT.md", "--keep", "combined"))
+        both, = (self.root / ".gamekit-data").rglob("conflicts/AUDIT.md/combined")
+        both.write_text("mine and kit\n")
+        self.kit("choose", "--file", "AUDIT.md", "--keep", "combined")
+        both.write_text("changed after review\n")
+        self.assertIn("changed after review", self.stopped("apply"))
+        self.kit("choose", "--file", "AUDIT.md", "--keep", "combined")
+        path.write_text("late edit\n")
+        self.assertIn("Preview again", self.stopped("apply"))
+        self.assertEqual(path.read_text(), "late edit\n")
+        path.write_text("mine\n")
+        lock = self.project / ".git/gamekit-writer"
+        lock.mkdir()
+        self.stopped("apply")
+        self.assertEqual(path.read_text(), "mine\n")
+        lock.rmdir()
+        self.kit("apply")
+        self.assertEqual(path.read_text(), "changed after review\n")
+
+    def test_kit_leave_keeps_everything_and_rejoin(self):
+        self.ready()
+        (self.project / "CLAUDE.md").write_text("my rules")
+        before = self.snapshot()
+        self.kit("leave")
+        after = self.snapshot()
+        self.assertEqual(before.pop(".gamekit/managed.json"), after.pop(".gamekit/left.json"))
+        self.assertEqual(before, after)
+        self.tool("Tools/workflow.py", "check")
+        archive = self.release("9.0.0", {})
+        self.assertIn("rejoin", self.stopped("preview", "--zip", archive))
+        self.kit("rejoin")
+        self.assertIn("9.0.0", self.kit("preview", "--zip", archive))
+
+    def test_reinstall_after_deleting_the_record(self):
+        self.install("--apply")
+        (self.project / ".gamekit/managed.json").unlink()
+        self.install("--apply")
+        self.assertTrue((self.project / ".gamekit/managed.json").is_file())
+
+    def test_kit_remove_needs_the_shown_code_and_keeps_your_files(self):
+        self.ready()
+        (self.project / "TESTING.md").write_text("my tests")
+        before = self.snapshot()
+        shown = self.kit("remove")
+        self.assertIn("ARE YOU SURE?", shown)
+        self.assertIn("KEEP yours TESTING.md", shown)
+        self.stopped("remove", "--confirm", "wrong")
+        self.assertEqual(self.snapshot(), before)
+        self.kit("remove", "--confirm", shown.split("--confirm ")[1].strip())
+        left = self.snapshot()
+        self.assertEqual({n: before[n] for n in left}, left)
+        for name in ("game.txt", "PROJECT.md", "TESTING.md", "STATUS.md", "gamekit.json"):
+            self.assertIn(name, left)
+        self.assertFalse((self.project / "Tools").exists() or (self.project / "CLAUDE.md").exists())
+        saved, = (self.root / ".gamekit-data").rglob("backups/*/files/CLAUDE.md")
+        self.assertEqual(saved.read_bytes(), before["CLAUDE.md"])
+
+    def test_kit_remove_stops_for_changed_hooks(self):
+        self.install("--tracking", "--apply")
+        path = self.project / ".claude/settings.json"
+        path.write_text(json.dumps(dict(json.loads(path.read_text()), mine=True)))
+        self.assertIn(".claude/settings.json", self.stopped("remove"))
+
+    def test_kit_download_is_checked(self):
+        self.ready()
+        archive = self.release("9.0.0", {})
+        script = """
+import hashlib, pathlib, sys
+sys.path.insert(0, "Tools")
+import update_kit as u
+data = pathlib.Path(sys.argv[1]).read_bytes()
+seen = []
+def fetch(url):
+    seen.append(url)
+    if url.endswith("latest"):
+        return b'{"tag_name": "v9.0.0"}'
+    if url.endswith(".sha256"):
+        return (hashlib.sha256(data).hexdigest() + "  AI-Game-Dev-Kit-9.0.0.zip").encode()
+    return data + sys.argv[2].encode()
+u.fetch = fetch
+try:
+    u.preview(None)
+except ValueError as error:
+    print(error)
+assert all(url.startswith(("https://api.github.com/repos/", "https://github.com/")) and "Game/" not in url for url in seen), seen
+"""
+        self.assertIn("damaged", self.tool("-c", script, archive, "x"))
+        self.assertIn("Update", self.tool("-c", script, archive, ""))
+        damaged = self.root / "bad" / archive.name
+        damaged.parent.mkdir()
+        with zipfile.ZipFile(archive) as source, zipfile.ZipFile(damaged, "w") as out:
+            for entry in source.infolist():
+                out.writestr(entry, source.read(entry) + (b"x" if entry.filename.endswith("AUDIT.md") else b""))
+        self.assertIn("Damaged release file", self.stopped("preview", "--zip", damaged))
 
     def test_privacy_patterns(self):
         for value in ("/" + "Users/" + "owner/game", "person" + "@" + "mail.invalid",

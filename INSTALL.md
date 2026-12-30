@@ -74,7 +74,9 @@ On Windows use `python` in place of `python3`. Look for **TEST** (or **ТЕСТ*
 
 Download the same version again and run the ZIP with `--help` to see options for language, tracking, notes and editor paths. Run the ZIP with the desired options, preview first, then apply. Local preferences are stored in Git metadata. Disabling tracking stops collection and preserves earlier records.
 
-To upgrade, commit your current work and extract the newer release into a separate folder. Open the extracted folder containing `update.py`. From there run the following commands, replacing `python3` with `python` on Windows.
+From version 1.7.0, ask your assistant to update the kit or follow [Update or leave the kit](Tools/README.md#update-or-leave-the-kit).
+
+To upgrade from an older version, commit your current work and extract the newer release into a separate folder. Open the extracted folder containing `update.py`. From there run the following commands, replacing `python3` with `python` on Windows.
 
 ```sh
 python3 -B update.py "../My Game" --diff
@@ -86,7 +88,7 @@ Review the diff. If you approve it, run:
 python3 -B update.py "../My Game" --apply
 ```
 
-Repeat the verification steps from the game folder. Updates preserve project records and local preferences. If an edited or missing managed file blocks an upgrade, review it with your assistant and put project-specific instructions in `PROJECT.md` before retrying.
+Repeat the verification steps from the game folder. Updates preserve project records and local preferences. Files you changed stay as they are when the kit has no new version of them. If a changed or missing file blocks the upgrade, review it with your assistant and put project-specific instructions in `PROJECT.md` before retrying.
 
 ### Repair missing Codex events
 

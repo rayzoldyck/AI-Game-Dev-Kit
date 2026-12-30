@@ -47,6 +47,9 @@ def target(root, name):
 def read(path):
     return path.read_bytes() if path.exists() else None
 
+def digest(data):
+    return None if data is None else hashlib.sha256(data).hexdigest()
+
 def git(root, *cmd):
     return subprocess.check_output(["git", "-C", str(root), *cmd], text=True).strip()
 
@@ -111,6 +114,8 @@ def main(update=False, archive=None):
     if update:
         parser.add_argument("--repair-codex-hooks", action="store_true",
                             help="Add missing Codex events when local tracking is enabled")
+        parser.add_argument("--report", type=Path, help="Write the proposed changes and conflicts as JSON")
+        parser.add_argument("--decisions", type=Path, help="JSON choices for files the owner changed")
     if not update:
         parser.add_argument("--profile", choices=["personal", "shareable"])
         parser.add_argument("--engine", help="Engine name, generic, or unity for the optional adapter")
@@ -233,7 +238,8 @@ def main(update=False, archive=None):
                 files.pop(CODEX, None)
     hashes = {n: hashlib.sha256(v).hexdigest() for n,v in files.items()}
     old = prior.get("managed", {})
-    changes, conflicts = {}, []
+    changes, conflicts, asked, kept = {}, [], [], set()
+    decisions = json.loads(args.decisions.read_text("utf-8")) if update and args.decisions else {}
     print(f"Kit {VERSION} | {root} | {engine} | {prefs.get('profile','shareable')}")
     print("Local tracking", bool(prefs.get("tracking")), "| push preference", bool(prefs.get("auto_push")),
           "| hooks in project", hooks)
@@ -247,10 +253,29 @@ def main(update=False, archive=None):
             return
         if managed:
             name = path.relative_to(root).as_posix()
-            if (before is None and name in old) or (before is not None and
-                    (name not in old or hashlib.sha256(before).hexdigest() != old[name])):
-                conflicts.append(name)
-                return
+            if (before is None and name in old) or (before is not None and digest(before) != old.get(name)):
+                yours, kit = digest(before), hashes[name]
+                # Ask again only when the kit has a new version of a file the owner changed.
+                if update and old.get(name) == kit and (before is not None or name in prior.get("kept", [])):
+                    kept.add(name)
+                    print("KEEP yours", name)
+                    return
+                choice = decisions.get(name, {})
+                if (choice.get("yours"), choice.get("kit")) != (yours, kit) or choice.get("choice") not in ("mine", "new", "combined"):
+                    conflicts.append(name)
+                    asked.append(dict(name=name, yours=yours, kit=kit, content=content.decode()))
+                    return
+                if choice["choice"] != "new":
+                    kept.add(name)
+                if choice["choice"] == "mine":
+                    print("KEEP yours", name)
+                    return
+                if choice["choice"] == "combined":
+                    content = Path(choice["path"]).read_bytes()
+                    if digest(content) != choice["combined"]:
+                        parser.error(f"The combined version changed after review: {name}")
+                    if content == before:
+                        return
         print("ADD" if before is None else "UPDATE", path)
         if args.diff and (before is not None and managed or path == root / CODEX):
             print("".join(difflib.unified_diff((before or b"").decode().splitlines(True),
@@ -270,13 +295,18 @@ def main(update=False, archive=None):
             path = target(root, name)
             if not path.exists():
                 propose(path, seed)
-            elif name == "gamekit.json":
+            elif name == "gamekit.json" and json.loads(path.read_bytes()).get("engine") != engine:
                 conflicts.append(name)
             else:
                 print("KEEP", name)
     if not update:
         propose(local, encode(prefs))
-    propose(state, encode(dict(version=VERSION, managed=hashes, engine=engine, hooks=hooks)))
+    propose(state, encode(dict(version=VERSION, managed=hashes, engine=engine, hooks=hooks, kept=sorted(kept))))
+    if update and args.report:
+        args.report.write_bytes(encode(dict(version=VERSION, conflicts=asked, kept=sorted(kept), changes=[
+            dict(name=p.relative_to(root).as_posix(), before=digest(b), after=digest(c)) for p,(b,c) in changes.items()])))
+        if not args.apply:
+            return
     if conflicts:
         parser.error("No writes. Review local changes or collisions: " + ", ".join(conflicts))
     def verify_hooks():

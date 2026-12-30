@@ -22,6 +22,7 @@ Engines/Unity/UNITY.md Engines/Unity/unity.py Engines/Unity/KitBuild.cs.txt
 Integrations/Claude-Code/settings.json Integrations/Codex/hooks.json Integrations/Obsidian/README.md
 tests/test_install.py
 LICENSE
+Tools/update_kit.py
 """.split()
 PRIVATE = re.compile(
     r"(?i)(?:/(?:users|home)/[^/\s]+/|[a-z]:\\users\\|[\w.+-]+@[\w.-]+\.[a-z]{2,}"
