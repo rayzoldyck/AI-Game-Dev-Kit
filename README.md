@@ -16,7 +16,19 @@ Give Codex, Claude Code or both a shared set of rules for planning, testing and 
 
 ## Install in an existing project
 
-1. Close the game editor. Open the game's Git repository root (the folder containing `.git`) in Codex or Claude Code. You'll need Git 2.31 or newer and Python 3.10 or newer.
+You can install the kit without a GitHub account. The installer uses Git on your computer. Downloading the public release ZIP and installing it locally keeps your game out of GitHub.
+
+### Set up local Git if your game doesn’t use it yet
+
+Install [Git](https://git-scm.com/downloads) 2.31 or newer and [Python](https://www.python.org/downloads/) 3.10 or newer. Close the game editor, open the top-level game folder in Codex or Claude Code, and paste this message.
+
+> Help me set up local Git for this game. Check that I opened the project root and whether it already belongs to a repository. If it has no repository, run `git init` here. Help me set up a `.gitignore` for my engine so Git skips generated files. Show me what would go into a first commit and ask me before making it. Keep everything local.
+
+A first commit is an optional snapshot of your game before installation. Once Git is set up, continue below.
+
+### Install the kit
+
+1. Close the game editor and open the game's Git repository root (the folder containing `.git`) in Codex or Claude Code. You'll need Git 2.31 or newer and Python 3.10 or newer.
 2. Download the versioned kit ZIP under **Assets** on the [latest release](https://github.com/rayzoldyck/AI-Game-Dev-Kit/releases/latest). Put it in that folder, leave it zipped and keep it out of Git.
 3. Paste this into your assistant:
 
