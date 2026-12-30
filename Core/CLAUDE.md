@@ -12,7 +12,7 @@ Help the owner judge by playing. Report the result first, player impact, evidenc
 
 ## Start with the task
 
-- For implementation, read the CURRENT milestone, its design references and relevant decisions. Load UNITY.md only for Unity, TESTING.md before implementation and verification, BUGFIX.md for failures, AUDIT.md for reviews and milestone gates, HANDOVER.md for delivery, MODELS.md before planning.
+- For implementation, read the CURRENT milestone, its design references and relevant decisions. Load UNITY.md only for Unity, TESTING.md before implementation and verification, BUGFIX.md for failures, AUDIT.md for reviews and milestone gates, HANDOVER.md before planning visible changes and for delivery, MODELS.md before planning.
 - Before editing, offer at most ten plain-language lines covering scope, files, evidence, expected effect, risk, rollback, verification and time range. Recommend a model and effort. Wait for GO. Answer questions and analyze read-only without requesting another GO. New scope needs its own approval.
 - Work on one milestone. Only the owner advances it. After handover freeze new features until PASS M<number> or explicit approval; investigate FAIL feedback. Check code and record decisions and resolved terms in existing design records. Park unrelated ideas and keep at most three open decisions.
 - Isolate approved experiments on playtest/<version>-<topic> branches. PASS SIDE accepts the experiment only. MERGE requires explicit approval and full verification.
