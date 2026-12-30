@@ -16,6 +16,14 @@ The runner splits quoted arguments without shell expansion. It runs every comman
 
 The sibling folder `.gamekit-data/<project folder>/` holds jobs, usage and test results. Never share it. Use distinct project folders. If moving or renaming a project, review and migrate this data separately. `workflow.py cleanup` lists sizes and never removes anything. With a configured notes folder and an active lock use `workflow.py notes --session task-001` to export STATUS.md.
 
+## Architecture checks
+
+From the Git root, run `python3 -B Tools/architecture.py` and repeat with `--staged` before committing. Use `python` on Windows. With the owner's approval, `--install-hook` adds an automatic pre-commit check for this checkout. Preserve custom hooks. Workflow review runs the check when this hook is installed. On other engines or layouts use a suitable native checker and report coverage gaps.
+
+The checker scans handwritten source in Assets, src, Source and Scripts. C# uses Unity's bundled Roslyn in the editor configuration (set UNITY_SCRIPTING to Resources/Scripting for a nonstandard installation). JavaScript and TypeScript use the project's installed Rolldown parser for relative imports and re-exports. Inspect runtime wiring, aliases, reflection, conditional builds, external dependencies and unsupported languages manually. Install no new packages without approval.
+
+New cycles block (exit 1). An incomplete check returns 2. Keep approved pre-existing exceptions as exact lines such as `- Known cycle: A <-> B` in ARCHITECTURE.md. The staged check reads exceptions from HEAD. Retire each pair when fixed. Review files over 300 lines, methods over 50 and multiple main types. Warnings never require a split by themselves. Save `--json` output beside the audit under a new name. Use `--compare PREVIOUS.json` to review added and resolved findings. A changed line count can appear as a removal and addition.
+
 ## Update or leave the kit
 
 Say "update the kit" to your assistant, or run the commands yourself. The tool contacts GitHub only when you run `check` or `preview`, and sends nothing about your project. Release your writer lock first.
@@ -65,6 +73,10 @@ Test filters are optional via --filter. Inspect result.json, tests.xml and unity
 With tracking enabled, ask the assistant to run `python3 -B Tools/usage.py preview-reminder` from its chat (Windows: `python`). The next Stop or prompt submission in that chat displays the one-time test message.
 
 Tracking requires local consent. The installer adds project hooks for both clients when enabled. Review hook trust in each client. Hook events run local Python and make no model calls. Use CODEX_HOME or CLAUDE_CONFIG_DIR if the clients use nonstandard locations. Transcript formats and folder encoding can change. Review client hook output and test with your own short chat after installation. No records means unknown usage.
+
+With tracking enabled, starting either client or running `report`, `recent` or `compare` checks both local histories, including sub-agents. After the first scan, a hashed file identifier and file metadata let the tool skip unchanged files. An alternate `--db` stays separate. Use `collect` to force a full scan.
+
+The check summary on stderr shows files read (`scanned`), new Codex turns and Claude Code messages (`added`), problems (`failed`) and the last successful check in UTC (`last_success`). Startup shows a notice if records were added or the check was incomplete. After 15 seconds the startup check stops between files. The next check retries unfinished work. If problems persist, check file access and run `collect`.
 
 ```sh
 python3 -B Tools/usage.py collect

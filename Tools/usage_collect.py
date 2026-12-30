@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Collect provider-reported project token counters from local assistant transcripts."""
 import argparse
+import hashlib
 import json
 import os
 import re
 import sqlite3
+import stat
+import time
 from contextlib import closing
 import sys
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from statistics import median
 
@@ -19,12 +22,14 @@ from project import DATA
 DB = DATA / "usage-actual.sqlite3"
 METRICS = ("input_tokens", "cached_input_tokens", "cache_write_tokens", "output_tokens", "reasoning_tokens")
 
-def rows(path):
+def rows(path, errors=None):
     with path.open(encoding="utf-8") as handle:
         for line in handle:
             try:
                 value = json.loads(line)
             except ValueError:
+                if errors is not None and line.strip():
+                    errors.append(True)
                 continue  # An active transcript may end in a partial JSON line.
             if isinstance(value, dict):
                 yield value
@@ -54,8 +59,8 @@ def claude_usage(data):
 def in_project(cwd):
     return isinstance(cwd, str) and (Path(cwd).resolve() == PROJECT or PROJECT in Path(cwd).resolve().parents)
 
-def codex_records(path, profiles=None):
-    events = iter(rows(path))
+def codex_records(path, profiles=None, errors=None):
+    events = iter(rows(path, errors))
     first = next(events, {})
     metadata = first.get("payload", {})
     if first.get("type") != "session_meta" or not in_project(metadata.get("cwd")):
@@ -131,11 +136,11 @@ def user_prompt(row):
         any(isinstance(block, dict) and block.get("type") in ("text", "image") for block in content)
         and not any(isinstance(block, dict) and block.get("type") == "tool_result" for block in content))
 
-def claude_records(path, parent_session=None):
+def claude_records(path, parent_session=None, errors=None):
     active = None
     session = parent_session or path.stem
     turns, usage = {}, {}
-    for row in rows(path):
+    for row in rows(path, errors):
         kind = row.get("type")
         ts = row.get("timestamp")
         if parent_session is None and row.get("sessionId") and row["sessionId"] != session:
@@ -184,9 +189,9 @@ def claude_records(path, parent_session=None):
                           seconds / 1000 if seconds is not None else None))
     return list(usage.values()), summaries
 
-def database(path):
+def database(path, timeout=30):
     path.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(path, timeout=30)
+    con = sqlite3.connect(path, timeout=timeout)
     con.executescript("""
         CREATE TABLE IF NOT EXISTS claude_reminder_previews (session_id TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS codex_reminder_previews (session_id TEXT PRIMARY KEY);
@@ -204,10 +209,18 @@ def database(path):
             PRIMARY KEY (assistant, session_id, turn_id));
         CREATE TABLE IF NOT EXISTS codex_profiles (
             record_id TEXT PRIMARY KEY, samples TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS usage_files (
+            file_id TEXT PRIMARY KEY, signature TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS usage_checks (
+            scope TEXT PRIMARY KEY, last_success TEXT NOT NULL);
     """)
     return con
 
-def store(con, usage, turns, profiles=()):
+def store(con, usage, turns, profiles=(), checkpoint=None):
+    # Count inserts under the same write lock as the upserts and checkpoint.
+    if not con.in_transaction:
+        con.execute("BEGIN IMMEDIATE")
+    before = con.execute("SELECT count(*) FROM usage").fetchone()[0]
     con.executemany("""
         INSERT INTO usage VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(assistant,record_id) DO UPDATE SET
@@ -230,30 +243,99 @@ def store(con, usage, turns, profiles=()):
         INSERT INTO codex_profiles VALUES (?,?)
         ON CONFLICT(record_id) DO UPDATE SET samples=excluded.samples
     """, profiles)
+    if checkpoint:
+        con.execute("INSERT OR REPLACE INTO usage_files VALUES (?,?)", checkpoint)
+    added = con.execute("SELECT count(*) FROM usage").fetchone()[0] - before
     con.commit()
+    return added
+
+def transcripts(assistant, on_error):
+    # Discover children independently. A worker can finish after its parent stops writing.
+    for name, root in (("Codex", CODEX), ("Claude Code", CLAUDE)):
+        if assistant and name != assistant:
+            continue
+        try:
+            root.stat()
+        except FileNotFoundError:
+            continue  # The other assistant may never have been installed.
+        except OSError as exc:
+            on_error(exc)
+            continue
+        for folder, dirs, files in os.walk(root, onerror=on_error):
+            directory = Path(folder)
+            parts = directory.relative_to(root).parts
+            if name == "Claude Code" and parts:
+                dirs[:] = ["subagents"] if len(parts) == 1 and "subagents" in dirs else []
+                if len(parts) != 2:
+                    continue
+            for filename in sorted(files):
+                if filename.endswith(".jsonl") and (name != "Codex" or filename.startswith("rollout-")):
+                    yield name, directory / filename, parts[0] if name == "Claude Code" and parts else None
+
+def signature(path):
+    info = path.lstat()
+    if stat.S_ISREG(info.st_mode):
+        return f"{info.st_ino}:{info.st_size}:{info.st_mtime_ns}:{info.st_ctime_ns}"
+
+def sync_file(con, name, path, parent=None, force=False):
+    # Persist only an opaque key and file metadata, including for out-of-project rollouts.
+    key = hashlib.sha256(os.fsencode(f"{PROJECT}:{name}:{path}")).hexdigest()
+    stamp = signature(path)
+    if not stamp or (not force and con.execute(
+            "SELECT 1 FROM usage_files WHERE file_id=? AND signature=?", (key, stamp)).fetchone()):
+        return 0, 0, 0
+    errors, profiles = [], []
+    if name == "Codex":
+        usage, turns = codex_records(path, profiles, errors)
+    else:
+        usage, turns = claude_records(path, parent, errors)
+    # Keep valid records, but retry a partial or changing file next time.
+    complete = not errors and signature(path) == stamp
+    added = store(con, usage, turns, profiles, (key, stamp) if complete else None)
+    return 1, added, int(not complete)
+
+def reconcile(con, assistant=None, *, force=False, deadline=None):
+    failures = 0
+    scanned = added = 0
+    def failed(_):
+        nonlocal failures
+        failures += 1
+
+    for name, path, parent in transcripts(assistant, failed):
+        if deadline is not None and time.monotonic() >= deadline:
+            failures += 1
+            break
+        try:
+            read, new, incomplete = sync_file(con, name, path, parent, force)
+            scanned += read
+            added += new
+            failures += incomplete
+        except (OSError, ValueError, TypeError, AttributeError, OverflowError, sqlite3.Error):
+            con.rollback()
+            failures += 1
+
+    scope = assistant or "both"
+    if not failures:
+        stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        con.execute("INSERT OR REPLACE INTO usage_checks VALUES (?,?)", (scope, stamp))
+        con.commit()
+    last = con.execute("SELECT last_success FROM usage_checks WHERE scope=?", (scope,)).fetchone()
+    return dict(scanned=scanned, added=added, failed=failures, last_success=last[0] if last else "never")
+
+def summary(check):
+    return "Usage reconciliation " + " ".join(f"{key}={value}" for key, value in check.items())
 
 def collect(con, assistant=None, transcript=None):
-    count = 0
-    if assistant in (None, "Codex"):
-        paths = [transcript] if transcript else sorted(CODEX.glob("**/rollout-*.jsonl"))
-        for path in paths:
-            profiles = []
-            usage, turns = codex_records(path, profiles)
-            if usage:
-                store(con, usage, turns, profiles)
-                count += 1
-    if assistant in (None, "Claude Code"):
-        paths = [transcript] if transcript else sorted(CLAUDE.glob("*.jsonl"))
-        for path in paths:
-            if path.parent.resolve() != CLAUDE.resolve():
-                continue
-            usage, turns = claude_records(path)
-            store(con, usage, turns)
-            count += 1
-            for child in sorted((path.parent / path.stem / "subagents").glob("*.jsonl")):
-                usage, turns = claude_records(child, path.stem)
-                store(con, usage, turns)
-    return count
+    if transcript is None:
+        return reconcile(con, assistant, force=True)["scanned"]
+    if assistant == "Claude Code" and transcript.parent.resolve() != CLAUDE.resolve():
+        return 0
+    scanned, _, _ = sync_file(con, assistant, transcript)
+    if assistant == "Claude Code":
+        for child in sorted((transcript.parent / transcript.stem / "subagents").glob("*.jsonl")):
+            if child.resolve().is_relative_to(CLAUDE.resolve()):
+                sync_file(con, assistant, child, transcript.stem)
+    return scanned
 
 def complete_sum(values):
     values = list(values)
@@ -398,6 +480,15 @@ def hook(assistant):
         event = json.load(sys.stdin)
         if not in_project(event.get("cwd")):
             return
+        if event.get("hook_event_name") == "SessionStart":
+            try:
+                with closing(database(DB, timeout=0.5)) as con:
+                    check = reconcile(con, deadline=time.monotonic() + 15)
+                if check["failed"] or check["added"]:
+                    result["systemMessage"] = summary(check)
+            except (OSError, sqlite3.Error):
+                result["systemMessage"] = "Usage reconciliation unavailable. Retry with report."
+            return
         path = event.get("transcript_path")
         if not isinstance(path, str):
             return
@@ -470,6 +561,9 @@ def main():
         replay(args.assistant, args.details)
         return
     with closing(database(args.db)) as con, con:
+        # An alternate ledger is a snapshot. Never silently mix live data into it.
+        if args.db == DB and args.command in ("report", "recent", "compare") and tracking():
+            print(summary(reconcile(con)), file=sys.stderr)
         if args.command == "preview-reminder":
             assistant = args.assistant or ("Claude Code" if os.getenv("CLAUDE_CODE_SESSION_ID") else "Codex")
             if assistant == "Claude Code":
@@ -483,8 +577,11 @@ def main():
             con.execute(insert, (session,))
             print(f"Queued one test warning for the next Stop or UserPromptSubmit in this {assistant} chat.")
         elif args.command == "collect":
-
-            print(f"Scanned {collect(con, args.assistant)} project transcripts")
+            check = reconcile(con, args.assistant, force=True)
+            print(f"Scanned {check['scanned']} transcript files")
+            print(summary(check), file=sys.stderr)
+            if check["failed"]:
+                raise SystemExit(1)
         elif args.command == "report":
             if args.spike < 1:
                 parser.error("--spike must be positive")

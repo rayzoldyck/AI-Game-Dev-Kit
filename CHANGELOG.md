@@ -1,5 +1,12 @@
 # Release history
 
+## 1.8.0
+
+- Check staged source for new dependency cycles with an optional local Git hook. Warn on large files and methods. Compare recorded findings at milestone audits.
+- Ask about goals and challenge assumptions before meaningful decisions. Explore edge cases and trade-offs while keeping implementation approval separate.
+- With local tracking enabled, Claude Code and Codex recover missing usage at session start and before reports. This includes late records and separate worker logs.
+- Skip unchanged files, retry incomplete reads and show the last successful check. Reports on a separate database stay isolated.
+
 ## 1.7.4
 
 - Require a milestone audit before every PASS request, including repeat handovers after FAIL.

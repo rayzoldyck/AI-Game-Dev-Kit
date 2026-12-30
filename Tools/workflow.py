@@ -138,6 +138,9 @@ def main():
             closed()
         for flags in ([], ["--cached"]):
             subprocess.run(["git", "diff", *flags, "--check"], cwd=ROOT, check=True)
+        hook = Path(git("rev-parse", "--path-format=absolute", "--git-path", "hooks/pre-commit"))
+        if hook.is_file() and b"Tools/architecture.py" in hook.read_bytes():
+            subprocess.run([sys.executable, "-B", "Tools/architecture.py"], cwd=ROOT, check=True)
         print("Configured jobs to consider:", sorted(config.get("commands", {})))
         handover(args.result)
         require_owner(args.session)

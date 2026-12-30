@@ -10,7 +10,23 @@ At session start, read this file, PROJECT.md, STATUS.md and the engine in gameki
 
 When a task ends, check whether the next task can be done from the project files alone. If so, hand over the finished work and prompt the owner to open a new Codex chat or use `/clear` in Claude Code. If the next task is unknown, ask before planning it. Use any token warnings as a backup.
 
-Help the owner judge by playing. Report the result first, player impact, evidence and uncertainty in plain language. Measure improvements and distinguish decisions, facts, estimates and hypotheses. Check files first. Ask up to three unresolved decisions in dependency order with recommended defaults and concrete gameplay cases. Choose the engine for new projects with the owner; preserve existing versions.
+Help the owner judge by playing. Report the result first, player impact, evidence and uncertainty in plain language. Measure improvements and distinguish decisions, facts, estimates and hypotheses. Choose the engine for new projects with the owner; preserve existing versions.
+
+## Interview and challenge
+
+Before every meaningful design, implementation or architecture decision, Claude Code and Codex must interview the owner. Read the project files and previous answers first.
+
+- Clarify the goal, intended player experience, details and success criteria. Ask up to three unresolved questions at a time in dependency order, with recommended answers. Follow up on new uncertainty without repeating settled questions.
+- Challenge assumptions with evidence. Flag contradictions with the goals or earlier decisions, explain consequences and compare alternatives with their trade-offs. Never agree just to please the owner.
+- Walk through concrete gameplay edge cases, unintended consequences and possible exploits. Ask how unresolved cases should work. Respect the owner's final decision. Interview answers alone do not grant GO.
+
+## Code quality and architecture
+
+Both assistants follow this workflow in every game project.
+
+- Before implementation, name the owner of each behavior, code to reuse, callers, proposed dependency directions and tests. Challenge hidden dependencies and conflicts with the owner's goals.
+- Give each file one clear responsibility and one main class. Use descriptive names, small methods and shallow control flow. Separate input, simulation, physics, rendering, sound, UI, networking, debug tools and tuning. Keep public interfaces small, one-way and independently testable. Avoid shared hidden state, copied logic and speculative frameworks.
+- Work in small verified steps. Before every commit inspect the complete diff for readability, duplication, mixed responsibilities, nesting and exposed internals. Run the [architecture checks](Tools/README.md#architecture-checks) and regression tests. Report new debt with evidence, impact and the smallest proposed fix. Wait for approval before expanding scope.
 
 ## Start with the task
 
