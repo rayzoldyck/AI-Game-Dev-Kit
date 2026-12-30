@@ -62,6 +62,14 @@ Use `usage.py label --assistant Codex --session ID --turn ID --task "Camera" --p
 
 Stop and prompt hooks use the latest request input, including cache, as a context estimate. Default levels are 100k, 150k and 200k or 85% of known capacity. Configure gamekit.json with three increasing positive integers and an integer percentage. A new session or recorded compaction resets level suppression. The hook makes one suggestion per new level and asks the assistant to assess settings on the next prompt. Only the owner restarts or switches. Replay with `usage.py reminders --details` simulates completed turns. Historical files may lack window sizes.
 
+### Usage and retrospectives
+
+Record elapsed time, retries and verified outcome with task labels; mark estimates. After repeated failures, costly work or a retrospective request, use relevant bug, audit or handover evidence to identify one demonstrated workflow gap. Prefer deterministic checks for recurring mechanical errors. Propose improvements to navigation, checks, feedback-loop speed or instructions for GO.
+
+For workflow changes, compare instruction bytes and words as context-size proxies. Measure actual usage with comparable completed tasks, similar starting context, all related turns, retries and follow-ups. Keep test scope and acceptance criteria equivalent. Missing measurements remain unknown.
+
+These practices are adapted from [Matt Pocock's MIT-licensed engineering skills](https://github.com/mattpocock/skills).
+
 ## Review before staging
 
 Run `python3 -B Tools/workflow.py review --session task-001` while holding the writer lock. Add `--result PATH` to verify a test manifest. The command checks ownership, the Unity workspace when applicable, staged and unstaged whitespace, and handover evidence. It lists configured jobs for manual selection. Review untracked files and the full diff separately. No tests or Git writes are requested by the command.

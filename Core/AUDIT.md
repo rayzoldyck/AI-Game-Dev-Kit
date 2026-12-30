@@ -1,5 +1,5 @@
 # Milestone review
 
-Record the commit, working tree state, current scope, owner feedback and acceptance criteria. Inspect complete test results and source provenance. Review regressions, movement and input, save compatibility, build sizes, performance targets, licensing, AI disclosures, debug content and sensitive data. Check target devices where available.
+Record the commit, working tree state, current scope, owner feedback and acceptance criteria. Inspect complete test results and source provenance. Review regressions, movement and input, save compatibility, build sizes, performance targets, licensing, AI disclosures, debug content and sensitive data. Check target devices where available. Identify duplicated caller logic, exposed internals and hard-to-test behavior. Prioritize by demonstrated impact, smallest useful interface change, migration and regression cost.
 
 Give reproducible findings in priority order with evidence, impact, proposed fixes and missing verification. Separate review from implementation. Report whether the work is ready for the owner's playtest. Only the owner grants PASS.

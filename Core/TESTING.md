@@ -1,6 +1,6 @@
 # Verification
 
-Run affected automated tests for every working step. Include a regression test for a bug where practical. Run the complete suite for milestone handovers, formal audits and side integrations. Follow the current project's acceptance limits. Never weaken tests to get a pass. For documentation check references, meaning and the diff. For workflow changes run the workflow tests.
+Run affected automated tests for every working step. Include a regression test for a bug where practical. Where practical, exercise behavior through its normal interface or engine scenario. Verify failure for the intended reason before the fix or feature, then passage after the smallest implementation. Derive expectations independently of the implementation; include real engine interactions when required. Record any unavailable automated check and observed evidence. Run the complete suite for milestone handovers, formal audits and side integrations. Follow the current project's acceptance limits. Never weaken tests to get a pass. For documentation check references, meaning and the diff. For workflow changes run the workflow tests.
 
 Define the observable result before starting each substep. Run affected checks, including regressions in shared parts, and link the evidence. If a check fails, leave the substep open. Fix it within scope and repeat the original check or stop and report the blocker. Wait for the owner when playtest judgment is required. Confirm the combined outcome before closing the step.
 

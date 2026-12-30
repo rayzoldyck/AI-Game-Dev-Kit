@@ -1,5 +1,9 @@
 # Release history
 
+## 1.6.0
+
+Improve difficult bug diagnosis, test-first implementation, architecture reviews and design decisions. Load specialist guidance only when relevant and keep a single language-preference check. Use targeted retrospectives and comparable usage metrics to evaluate workflow changes without reducing test coverage.
+
 ## 1.5.1
 
 Clarified how to tackle one job at a time, record evidence for each substep and verify the combined result before finishing a step.
