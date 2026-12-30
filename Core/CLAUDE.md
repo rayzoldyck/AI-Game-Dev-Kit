@@ -8,6 +8,8 @@ Use the chosen language throughout replies, plans, reminders, tests and handover
 
 At session start, read this file, PROJECT.md, STATUS.md and the engine in gamekit.json. Follow owner decisions and project overrides. Load relevant rules once, reload changes, and ask about conflicts.
 
+When a task ends, check whether the next task can be done from the project files alone. If so, hand over the finished work and prompt the owner to open a new Codex chat or use `/clear` in Claude Code. If the next task is unknown, ask before planning it. Use any token warnings as a backup.
+
 Help the owner judge by playing. Report the result first, player impact, evidence and uncertainty in plain language. Measure improvements and distinguish decisions, facts, estimates and hypotheses. Check files first. Ask up to three unresolved decisions in dependency order with recommended defaults and concrete gameplay cases. Choose the engine for new projects with the owner; preserve existing versions.
 
 ## Start with the task

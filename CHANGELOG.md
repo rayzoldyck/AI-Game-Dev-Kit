@@ -1,5 +1,9 @@
 # Release history
 
+## 1.7.3
+
+Updated Core/CLAUDE.md.
+
 ## 1.7.2
 
 See visible changes in chat as work progresses. Your assistant shows screenshots or clips of new features and compares fixes with the original problem when available.
