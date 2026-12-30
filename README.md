@@ -1,5 +1,7 @@
 # AI Game Dev Kit
 
+<a href="https://github.com/rayzoldyck/AI-Game-Dev-Kit/blob/main/README.md"><kbd>English</kbd></a> <a href="https://github.com/rayzoldyck/AI-Game-Dev-Kit/blob/main/README.ru.md"><kbd>Русский</kbd></a> <a href="https://github.com/rayzoldyck/AI-Game-Dev-Kit/blob/main/README.uk.md"><kbd>Українська</kbd></a>
+
 The kit helps Codex and Claude Code plan changes to your game, test them, and remember where you stopped. It works on Windows, macOS and Linux. You can use it without a GitHub account.
 
 ## Install with your assistant
