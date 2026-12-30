@@ -23,6 +23,7 @@ Integrations/Claude-Code/settings.json Integrations/Codex/hooks.json Integration
 tests/test_install.py
 LICENSE
 Tools/update_kit.py
+Engines/Unity/UNITY.ru.md Engines/Unity/UNITY.uk.md INSTALL.ru.md INSTALL.uk.md Integrations/Obsidian/README.ru.md Integrations/Obsidian/README.uk.md README.ru.md README.uk.md Tools/README.ru.md Tools/README.uk.md
 """.split()
 PRIVATE = re.compile(
     r"(?i)(?:/(?:users|home)/[^/\s]+/|[a-z]:\\users\\|[\w.+-]+@[\w.-]+\.[a-z]{2,}"

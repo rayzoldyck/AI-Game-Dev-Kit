@@ -1,5 +1,11 @@
 # Release history
 
+## 1.7.4
+
+- Require a milestone audit before every PASS request, including repeat handovers after FAIL.
+- Check project documentation against implementation and test evidence during milestone audits.
+- Include all ten Russian and Ukrainian guides in the release archive.
+
 ## 1.7.3
 
 Updated Core/CLAUDE.md.
