@@ -5,7 +5,7 @@ Give Codex, Claude Code or both a shared set of rules for planning, testing and 
 ## Install with your assistant
 
 1. **Check what you need.** Install Git 2.31 or newer, Python 3.10 or newer, and the assistant you want to use.
-2. **Put the release ZIP inside your game folder.** Download the versioned ZIP under **Assets** on the [latest release](https://github.com/rayzoldyck/AI-Game-Dev-Kit/releases/latest). Leave it zipped and keep its filename. For a new game, use an empty folder. For an existing game, use its Git repository root.
+2. **Put the release ZIP inside your game folder.** Download the versioned ZIP under **Assets** on the [latest release](https://github.com/rayzoldyck/AI-Game-Dev-Kit/releases/latest). Leave it zipped and keep its filename. For a new game, use an empty folder. For an existing game, follow [Install in an existing project](#install-in-an-existing-project).
 3. **Open that folder in Codex or Claude Code** and paste this message.
 
    > Help me install the AI Game Dev Kit release ZIP in this folder. Ask which language I want (English, Українська, Русский, or another language) and continue in that language. Run the ZIP with Python to preview the installation. Use the shareable profile with tracking off. Keep my existing engine, or choose generic if I haven't picked one. Show me the changes and wait for GO before applying.
@@ -13,6 +13,16 @@ Give Codex, Claude Code or both a shared set of rules for planning, testing and 
 4. After you approve, the installer applies the changes, checks the workspace and runs the installed tool tests. On success it removes the downloaded ZIP and its temporary installer folder. Start a fresh chat in the game folder and ask the assistant to help fill in `PROJECT.md`.
 
 **Prefer the terminal?** Follow the [step-by-step installation guide](INSTALL.md). It also covers existing projects, optional tracking and upgrades.
+
+## Install in an existing project
+
+1. Close the game editor. Open the game's Git repository root (the folder containing `.git`) in Codex or Claude Code. You'll need Git 2.31 or newer and Python 3.10 or newer.
+2. Download the versioned kit ZIP under **Assets** on the [latest release](https://github.com/rayzoldyck/AI-Game-Dev-Kit/releases/latest). Put it in that folder, leave it zipped and keep it out of Git.
+3. Paste this into your assistant:
+
+   > Help me install the AI Game Dev Kit in this existing game. Ask which language I prefer, keep my current engine, and use the shareable profile with tracking off. Run the installation preview. Show me which files the kit would add and flag any conflicts with my existing rules or settings. Wait for my GO before applying.
+
+4. The preview leaves your game files untouched. If setup names a conflicting file, decide with your assistant what to preserve before continuing. Give GO when you're ready. Once you see **Installation verified**, start a fresh chat in the same folder and ask your assistant to help fill in `PROJECT.md` for your game.
 
 ## Share the kit
 
