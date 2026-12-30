@@ -2,6 +2,7 @@
 """Exercise the shared runner and context selector without opening Unity."""
 import io
 import shlex
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -11,12 +12,30 @@ from unittest.mock import patch
 
 import context
 import run
+import workflow
 
 class WorkflowTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve()
+
+    def test_open_unity_project_is_found_for_every_path_spelling(self):
+        project = self.root / "My Game"
+        path = project.as_posix()
+        def blocked(argument):
+            listing = subprocess.CompletedProcess([], 0, f"Unity -projectPath {argument}\n", "")
+            with patch.object(workflow.subprocess, "run", return_value=listing), redirect_stdout(io.StringIO()):
+                try:
+                    workflow.closed(project)
+                except ValueError:
+                    return True
+            return False
+        for argument in (path, path + "/", path + " -batchmode", path + "/ -batchmode",
+                         f'"{path}"', f'"{path}/"', f'"{path}" -batchmode'):
+            self.assertTrue(blocked(argument), argument)
+        for argument in (path + "-2", path + "2", path + "/Sub", f'"{path}/Sub"'):
+            self.assertFalse(blocked(argument), argument)
 
     def test_heading_range_keeps_children_and_skips_fenced_headings(self):
         lines = ["# Parent", "## Child", "~~~", "# Parent", "~~~", "body", "# Next"]

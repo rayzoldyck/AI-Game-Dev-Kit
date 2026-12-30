@@ -15,14 +15,14 @@ If either command is missing or too old, install [Python](https://www.python.org
 
 ## 2. Put the ZIP in the game folder
 
-Download `AI-Game-Dev-Kit-1.4.0.zip` from the [release assets](https://github.com/rayzoldyck/AI-Game-Dev-Kit/releases/tag/v1.4.0). Leave it zipped. Open a terminal in the folder that contains it. For a new game, this folder should contain only the ZIP and be outside other Git projects. For an existing game, use its own Git repository root and close the editor. Keep the ZIP untracked.
+Download the versioned ZIP under **Assets** on the [latest release](https://github.com/rayzoldyck/AI-Game-Dev-Kit/releases/latest). Leave it zipped and keep its filename. In the commands below, replace `X.Y.Z` with the version in that filename. Open a terminal in the folder that contains it. For a new game, this folder should contain only the ZIP and be outside other Git projects. For an existing game, use its own Git repository root and close the editor. Keep the ZIP untracked.
 
 ## 3. Preview
 
 | System | Run in the game folder |
 |---|---|
-| Windows | `python -I -B AI-Game-Dev-Kit-1.4.0.zip --guided` |
-| macOS or Linux | `python3 -I -B AI-Game-Dev-Kit-1.4.0.zip --guided` |
+| Windows | `python -I -B AI-Game-Dev-Kit-X.Y.Z.zip --guided` |
+| macOS or Linux | `python3 -I -B AI-Game-Dev-Kit-X.Y.Z.zip --guided` |
 
 The preview extracts the kit into its own temporary folder inside the game. It leaves the game files untouched.
 
@@ -43,8 +43,8 @@ Run the command for your system and **give the same answers** as in the preview.
 
 | System | Run in the same game folder |
 |---|---|
-| Windows | `python -I -B AI-Game-Dev-Kit-1.4.0.zip --guided --apply` |
-| macOS or Linux | `python3 -I -B AI-Game-Dev-Kit-1.4.0.zip --guided --apply` |
+| Windows | `python -I -B AI-Game-Dev-Kit-X.Y.Z.zip --guided --apply` |
+| macOS or Linux | `python3 -I -B AI-Game-Dev-Kit-X.Y.Z.zip --guided --apply` |
 
 ## 5. Check the result
 

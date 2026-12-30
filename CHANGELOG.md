@@ -1,5 +1,9 @@
 # Release history
 
+## 1.6.1
+
+The kit now has an MIT license. The terminal guide links to the latest release and works for every version. The Unity check also finds an open project when its path ends with a slash or a closing quote.
+
 ## 1.6.0
 
 Improve difficult bug diagnosis, test-first implementation, architecture reviews and design decisions. Load specialist guidance only when relevant and keep a single language-preference check. Use targeted retrospectives and comparable usage metrics to evaluate workflow changes without reducing test coverage.

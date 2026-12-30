@@ -21,3 +21,7 @@ Send a friend the release link or the versioned ZIP. They can use their own assi
 ## After setup
 
 Keep game-specific rules in `PROJECT.md`, milestone goals in `MILESTONES.md` and current progress in `STATUS.md`. See the [workflow tools](Tools/README.md) for everyday commands. The [Unity adapter](Engines/Unity/UNITY.md) and [Obsidian notes](Integrations/Obsidian/README.md) are optional.
+
+## License
+
+The kit is available under the [MIT License](LICENSE). You may use, change and share it, including in commercial games. Keep the license notice with copies of the kit.

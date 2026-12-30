@@ -28,7 +28,7 @@ def closed(project=ROOT):
     procs = subprocess.run(command, capture_output=True, text=True)
     if procs.returncode:
         raise ValueError("Cannot verify Unity processes")
-    if any(re.search(r"(?i)-projectpath\s+[\"']?" + re.escape(project.as_posix()) + r"(?=[\"']?\s|$)", line)
+    if any(re.search(r"(?i)-projectpath\s+[\"']?" + re.escape(project.as_posix()) + r"/?(?=[\"']?(?:\s|$))", line)
            for line in procs.stdout.replace(chr(92), "/").splitlines()):
         raise ValueError("Unity is using this project")
     print("Unity workspace check passed")
