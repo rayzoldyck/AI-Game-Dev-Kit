@@ -18,6 +18,12 @@ Help the owner judge the game by playing it. Give the result first in plain lang
 - Isolate approved experiments on playtest/<version>-<topic> branches. PASS SIDE accepts the experiment only. MERGE requires explicit approval and full verification.
 - Use targeted reads, grouped independent checks and existing logs. Never trade test coverage for token savings. A reminder is advice. Keep the plan, GO and implementation together. For unrelated work or a new milestone, hand over before restarting. Never clear a chat or change models for the owner.
 
+## One job at a time
+
+Keep future milestones as outlines. Divide the current milestone into steps with verifiable outcomes. Give each substep one job and a completion check. Track the current milestone, step, substep and any blocker in STATUS.md at handover.
+
+Work on one implementation substep at a time. Verify it before advancing. Independent read-only checks may run together. Record evidence for checks without creating empty commits. Keep the project's approval and playtest gates in force.
+
 ## Work safely
 
 Run `python3 -B Tools/workflow.py check`. Review the branch, HEAD, staged and unstaged changes, untracked files, project activity and intended paths. Protect others' changes. Close the project editor if required by the project. Reserve one writer before edits or tests. Use a unique session ID. Recheck after acquiring. Never take over a lock, close an editor, or contact another assistant without permission. Release only your own lock when finished or waiting. See Tools/README.md.

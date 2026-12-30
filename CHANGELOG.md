@@ -1,5 +1,9 @@
 # Release history
 
+## 1.5.1
+
+Clarified how to tackle one job at a time, record evidence for each substep and verify the combined result before finishing a step.
+
 ## 1.5.0
 
 Review workspace and test evidence together before staging. Unity test results now require a passing record for every reported case. Added guidance for comparing parallel test runs.
