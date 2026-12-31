@@ -6,10 +6,21 @@ The kit helps Codex and Claude Code plan changes to your game, test them, and re
 
 ## Install with your assistant
 
-### Install in an existing project
+### 1. Open the right folder
 
-1. **Open your game the way you normally do.** Save your work and close the game editor. In Codex or Claude Code, open the same folder you use when you ask the AI to change your game. If that project is already open in your assistant, stay there. For a brand-new game, open an empty folder instead.
-2. **Copy this message and send it to your assistant.**
+**Starting a new game?** If you have picked an engine, create a project with that engine's project browser, save it and close the editor. Open the new game's folder in Codex or Claude Code. If you are still choosing an engine, create an empty folder such as `My First Game` outside other projects. Open it in your assistant and choose `generic` during setup.
+
+**Already have a game?** Save your work, make a backup or commit, and close the editor. Find the folder using the table below. Open that folder in your assistant. Tell the assistant if the game is part of a larger Git repository so it can check the install location before writing files.
+
+| Engine | How to recognize the game folder | What to choose in setup |
+|---|---|---|
+| Godot | Contains `project.godot` | `godot` uses the shared workflow. Keep using your project's Godot test and export commands. |
+| Unity | Contains `Assets`, `Packages` and `ProjectSettings` together | `unity` also installs the Unity test and desktop build adapter. |
+| Unreal Engine | Contains your game's `.uproject` file | `unreal` uses the shared workflow. Keep using your project's Unreal test and packaging commands. |
+
+### 2. Let your assistant install the kit
+
+1. **Copy the message below into the chat you opened in the game folder.**
 
    > Help me install the AI Game Dev Kit. Ask which language I prefer. Find my game folder and check whether Git is already set up for it. Use the existing setup if there is one. If this game needs Git, help me set it up locally. I want to keep my game on my computer during installation.
    >
@@ -17,7 +28,7 @@ The kit helps Codex and Claude Code plan changes to your game, test them, and re
    >
    > Preview the installation. Explain in plain language what will change and flag any files that conflict with my existing setup. Wait for me to say GO before applying the kit. Then run the checks and tell me whether installation was verified.
 
-3. **Read the preview.** If the changes look right, reply **GO**. When your assistant confirms **Installation verified**, start a fresh chat in the same game folder and say **“Help me fill in PROJECT.md for my game.”**
+2. **Read the preview.** If the changes look right, reply **GO**. When your assistant confirms **Installation verified**, start a fresh chat in the same game folder and say **“Help me fill in PROJECT.md for my game.”**
 
 If your assistant asks you to download the ZIP, open the [latest release](https://github.com/rayzoldyck/AI-Game-Dev-Kit/releases/latest), look under **Assets**, and click the ZIP with the kit name and version number. Leave it zipped and tell your assistant where you saved it.
 
