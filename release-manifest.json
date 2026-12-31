@@ -53,6 +53,6 @@
   "__main__.py": "57f1f82da144a4b8386609e238c00dc095f1c58131233b6fe34513e227a589c4",
   "bundle.py": "0f3cc279e4b4b46dfc1f7f3abceb037a9bcc55f23f9ea1aa6411be5c4f1f2e2e",
   "setup.py": "5981f3146dfffc1eda4d8d5f307705e1f709d9991e718b229283dcdba9c786a3",
-  "tests/test_install.py": "864c3993367922675fae2d07281aae82c74ea9dcfdaf018cf98974ea5b7da9e9",
+  "tests/test_install.py": "534e18a7e2afe26729809473d8e1c1c10f9121613ba451ce1d0b674e6b7b846b",
   "update.py": "14b943cb38ae085153ff598fbf198c4886a109014b3034c0ebeb1bc3229be4f6"
 }

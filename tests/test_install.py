@@ -320,7 +320,7 @@ class InstallTests(unittest.TestCase):
             path = kit / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes((KIT / name).read_bytes())
-        notes = (kit / "CHANGELOG.md").read_text().split("\n", 1)[1]
+        notes = (kit / "CHANGELOG.md").read_text(encoding="utf-8").split("\n", 1)[1]
         edits = dict(edits, VERSION=version + "\n", **{"CHANGELOG.md": f"# Release history\n\n## {version}\n\nNews {version}\n" + notes})
         for name, text in edits.items():
             (kit / name).write_bytes(text.encode())
@@ -353,7 +353,7 @@ class InstallTests(unittest.TestCase):
         self.cmd(sys.executable, "-B", "bundle.py", path)
         (self.project / "game.txt").write_text("my game")
         (self.project / "PROJECT.md").write_text("my notes")
-        return (KIT / "Core/AUDIT.md").read_text()
+        return (KIT / "Core/AUDIT.md").read_text(encoding="utf-8")
 
     def test_kit_update_without_conflicts_and_undo(self):
         audit = self.ready()
@@ -366,7 +366,7 @@ class InstallTests(unittest.TestCase):
         self.assertNotIn("UPDATE PROJECT.md", shown)
         self.assertEqual(self.snapshot(), before)
         self.assertIn("Checks passed", self.kit("apply"))
-        self.assertEqual((self.project / "AUDIT.md").read_text(), audit + "New check\n")
+        self.assertEqual((self.project / "AUDIT.md").read_text(encoding="utf-8"), audit + "New check\n")
         self.assertEqual((self.project / "PROJECT.md").read_text(), "my notes")
         self.assertIn("Already current", self.kit("preview", "--zip", archive))
         (self.project / "AUDIT.md").write_text("later work")
@@ -380,12 +380,12 @@ class InstallTests(unittest.TestCase):
     def test_kit_update_asks_about_every_changed_file(self):
         audit = self.ready()
         names = ("AUDIT.md", "BUGFIX.md", "TESTING.md")
-        old = {n: (KIT / "Core" / n).read_text() for n in names}
+        old = {n: (KIT / "Core" / n).read_text(encoding="utf-8") for n in names}
         mine = {n: text + "My rule\n" for n, text in old.items()}
         for name, text in mine.items():
             (self.project / name).write_bytes(text.encode())
         (self.project / "HANDOVER.md").unlink()
-        handover = (KIT / "Core/HANDOVER.md").read_text()
+        handover = (KIT / "Core/HANDOVER.md").read_text(encoding="utf-8")
         first = self.release("9.0.0", dict({"Core/" + n: "Kit rule\n" + old[n] for n in names},
                                           **{"Core/HANDOVER.md": handover + "Kit rule\n"}))
         before = self.snapshot()
@@ -401,9 +401,9 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
         self.kit("choose", "--file", "HANDOVER.md", "--keep", "mine")
         self.kit("apply")
-        self.assertEqual((self.project / "AUDIT.md").read_text(), mine["AUDIT.md"])
-        self.assertEqual((self.project / "BUGFIX.md").read_text(), "Kit rule\n" + old["BUGFIX.md"])
-        self.assertEqual((self.project / "TESTING.md").read_text(), "Kit rule\n" + mine["TESTING.md"])
+        self.assertEqual((self.project / "AUDIT.md").read_text(encoding="utf-8"), mine["AUDIT.md"])
+        self.assertEqual((self.project / "BUGFIX.md").read_text(encoding="utf-8"), "Kit rule\n" + old["BUGFIX.md"])
+        self.assertEqual((self.project / "TESTING.md").read_text(encoding="utf-8"), "Kit rule\n" + mine["TESTING.md"])
         self.assertFalse((self.project / "HANDOVER.md").exists())
         # The kit did not change these files again, so there is nothing to ask.
         same = {"Core/" + n: "Kit rule\n" + old[n] for n in names}
@@ -412,7 +412,7 @@ class InstallTests(unittest.TestCase):
         self.assertNotIn("YOU ", shown)
         self.assertIn("KEEP yours AUDIT.md", shown)
         self.kit("apply")
-        self.assertEqual((self.project / "AUDIT.md").read_text(), mine["AUDIT.md"])
+        self.assertEqual((self.project / "AUDIT.md").read_text(encoding="utf-8"), mine["AUDIT.md"])
         self.assertFalse((self.project / "HANDOVER.md").exists())
         shown = self.kit("preview", "--zip", self.release("9.0.2", dict(same, **{"Core/AUDIT.md": "Newer\n" + audit})))
         self.assertIn("YOU CHANGED AUDIT.md", shown)
