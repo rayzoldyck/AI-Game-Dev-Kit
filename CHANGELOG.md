@@ -1,5 +1,19 @@
 # Release history
 
+## 1.9.0
+
+**English**
+
+The shared rules cover GitHub issue types, area labels, open and active work, closure evidence, coding handoffs and deferred playtests. They also cover startup checks and advice on continuing a chat, research before costly system decisions, milestone audit scope and comparisons of failing tests. The handover and Unity guides describe how to preserve the last playable build, verify a restore and record desktop package provenance.
+
+**Русский**
+
+Общие правила описывают типы и метки задач GitHub, переходы между состояниями, подтверждение исправлений, передачу работы и отложенные плейтесты. Добавлены сверка проекта при старте сессии, выбор чата для следующей задачи, изучение вариантов перед дорогими изменениями, выбор объёма аудита и сравнение неудачных прогонов тестов. Руководства объясняют, как сохранить последнюю игровую сборку, проверить восстановление и зафиксировать происхождение настольных сборок.
+
+**Українська**
+
+Спільні правила описують типи й мітки задач GitHub, переходи між станами, підтвердження виправлень, передавання роботи та відкладені плейтести. Додано звірку проєкту на початку сесії, вибір чату для наступної задачі, вивчення варіантів перед витратними змінами, визначення обсягу аудиту й порівняння невдалих прогонів тестів. Посібники пояснюють, як зберегти останню придатну для гри збірку, перевірити відновлення та зафіксувати походження настільних збірок.
+
 ## 1.8.0
 
 - Check staged source for new dependency cycles with an optional local Git hook. Warn on large files and methods. Compare recorded findings at milestone audits.

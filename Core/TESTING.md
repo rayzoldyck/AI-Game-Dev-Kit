@@ -11,3 +11,5 @@ Separate automated checks, manual observations and playtest judgments. Capture p
 For comparisons hold inputs, scene, hardware, settings and build type constant. Warm up and repeat comparable runs. Report sample size, median and worst cases. Avoid attributing changes to one factor if several changed. For AI usage compare completed, similar tasks at comparable model, effort and starting context. Report elapsed time, requests, cache reads and writes, uncached input, output and retries separately. Provider usage is not a bill.
 
 When redistributing a test suite, record repeated wall times before and after on the same machine. Compare exact case names, including parameters. Check failed, duplicate and missing cases separately. Preserve incomplete trials and never use a timing estimate to skip required coverage.
+
+For a structural fix, exercise the original failure and keep a regression check in the regular verification path. When a full run fails, compare the exact symptoms, inputs and failure rates on baseline and candidate. A matching test name alone cannot establish the cause. Keep the failed run visible even if the owner approves continuing other work.

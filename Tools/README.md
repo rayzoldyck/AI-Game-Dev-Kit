@@ -102,3 +102,9 @@ These practices are adapted from [Matt Pocock's MIT-licensed engineering skills]
 ## Review before staging
 
 Run `python3 -B Tools/workflow.py review --session task-001` while holding the writer lock. Add `--result PATH` to verify a test manifest. The command checks ownership, the Unity workspace when applicable, staged and unstaged whitespace, and handover evidence. It lists configured jobs for manual selection. Review untracked files and the full diff separately. No tests or Git writes are requested by the command.
+
+## If your project uses GitHub Issues
+
+Use the native Bug, Feature or Task type where available. Apply the relevant area labels (`game development`, `workflow`, `pipeline`, `AI`). An open issue enters Active when work or verification starts. Remove the Active label when the issue pauses or closes. Record the fix, revision and check before closing a bug. Keep owner acceptance in a linked checklist for that build. If a check needs a second player or a device, keep the bug open and continue other approved work. A checklist result and a milestone decision are recorded separately.
+
+At handoff, compare the live workspace with the recorded approval. Put the baseline, scope, acceptance checks, commits and verification in the issue. At the end of the task, recommend whether to continue the chat or start fresh.

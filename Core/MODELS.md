@@ -15,3 +15,5 @@ For related work in a long chat, prefer a suitable current model. Consider lower
 At a reminder, assess the actual next task in the normal reply. At the first level consider a fresh session for unrelated work. At the second, recommend restarting if little will carry over. At the highest, prefer restarting after safe handover. Preserve useful context for related fixes. Never split a plan from GO and implementation.
 
 Before a new milestone, major audit, implementer change or complex unrelated task, save the decisions and exact owner feedback. Give a copyable prompt containing the task, required files, verified state, unresolved issues, next authorized action, recommended model and effort. Ask the owner to open a new Codex chat or use /clear in Claude Code. Never switch settings automatically.
+
+At the end of a verified task, give one short recommendation about continuing this chat or starting fresh. Base it on the next task's dependencies and the context it needs. If the next task is unknown, explain when each choice makes sense.

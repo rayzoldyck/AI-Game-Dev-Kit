@@ -9,3 +9,5 @@ Use screenshots for static changes, a looping GIF for simple actions or a short 
 At milestone delivery capture a real screenshot from a running player outside the repository. Preserve previous screenshots, test logs and passed builds. Update optional linked notes. Keep detailed reports outside the game assets.
 
 Tell the owner what changed, what was tested, what they should try with exact controls, values worth adjusting, known problems and what remains untested. Ask for PASS M<number> or FAIL with feedback only when a milestone is ready. Record current Git state and remote verification if authorized. Workflow-only delivery needs no playtest.
+
+Record the source version and last playable build separately. Before cleaning old packages, preserve the current build, the last playable build and active playtests. Verify the archived files against their checksums and test a restore into a separate location before proposing removal. Follow the owner's deletion approval process.

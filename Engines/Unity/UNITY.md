@@ -7,3 +7,5 @@ Use Tools/workflow.py to acquire the writer lock first. Close this project in Un
 Run EditMode and PlayMode separately. Use --filter only for focused tests. Preserve XML and logs, and verify the platform and filter before reusing evidence. Builds target the host desktop (Windows x64, Linux x64 or macOS) with enabled scenes from EditorBuildSettings. A helper is injected in the disposable copy only. Distinguish development and player builds. Verify debug separation, launch, input and game feel independently.
 
 For a project with an approved parallel runner, measure startup and case durations separately. Give the longest groups to separate copies first and account for extra editor launches. Verify the full case list against the original suite. The included adapter runs one isolated copy at a time.
+
+For each desktop package, record the source commit, platform and build configuration. Verify the files for that target and check debug features separately in development and release players. Record the devices on which the package actually launched.

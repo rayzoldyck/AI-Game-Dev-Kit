@@ -67,3 +67,5 @@ When planning work or reassessing a failed fix, suggest read-only sub-agents if 
 Start sub-agents only at the owner's explicit request. Otherwise continue authorized work solo within the project's stop rules. Reviewers may inspect code and existing evidence. Only the lead edits files, runs the editor, verifies findings and reports the combined result.
 
 Use the shared review command in Tools/README.md under your own writer lock. Inspect the whole diff, untracked files and indirect effects. Keep project approval and test requirements in force.
+
+Before planning a system that would be costly to replace, check the engine's relevant documentation and a comparable implementation. Record the constraints, alternatives and evidence that would change the choice. For a routine fix, start with its reproduction. For a handoff in a project that tracks issues on GitHub, follow BUGFIX.md.
