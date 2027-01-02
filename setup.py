@@ -19,6 +19,7 @@ MANIFEST = ".gamekit/managed.json"
 HOOKS = {"Integrations/Codex/hooks.json": ".codex/hooks.json",
          "Integrations/Claude-Code/settings.json": ".claude/settings.json"}
 LOCAL = "gamekit-local.json"
+OLDEST = (1, 0, 0)
 
 def encode(data):
     return (json.dumps(data, sort_keys=True, indent=2) + "\n").encode()
@@ -51,13 +52,13 @@ def digest(data):
     return None if data is None else hashlib.sha256(data).hexdigest()
 
 def git(root, *cmd):
-    return subprocess.check_output(["git", "-C", str(root), *cmd], text=True).strip()
+    return subprocess.check_output(["git", "-C", str(root), *cmd], text=True, encoding="utf-8").strip()
 
 def replace(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
         tmp.write(data)
-    os.chmod(tmp.name, path.stat().st_mode & 0o777 if path.exists() else
+    os.chmod(tmp.name, path.stat().st_mode & 0o7777 if path.exists() else
              (0o600 if path.name == LOCAL else 0o755 if path.suffix == ".py" else 0o644))
     os.replace(tmp.name, path)
 
@@ -105,7 +106,18 @@ def repair_codex(config, missing, expected):
         events.setdefault(event, []).extend(groups)
     return encode(config)
 
-def main(update=False, archive=None):
+def check_source(root, prior):
+    """Block unsupported starting points before anything is written."""
+    if not re.fullmatch(r"\d+\.\d+\.\d+", prior["version"]) or tuple(map(int, prior["version"].split("."))) < OLDEST:
+        raise ValueError(f"Nothing was changed. Updates start from version {'.'.join(map(str, OLDEST))}. "
+                         f"This project records {prior['version']}. Install the new version in a fresh folder and move your notes.")
+    config = read(target(root, "gamekit.json"))
+    engine = json.loads(config).get("engine") if config else prior["engine"]
+    if engine != prior["engine"]:
+        raise ValueError(f"Nothing was changed. gamekit.json says {engine}, but the kit was installed for {prior['engine']}. "
+                         "Engine changes require a separate plan")
+
+def main(update=False, archive=None, guard=None, install=None):
     parser = argparse.ArgumentParser(description=__doc__)
     if archive is None:
         parser.add_argument("project", type=Path)
@@ -116,6 +128,8 @@ def main(update=False, archive=None):
                             help="Add missing Codex events when local tracking is enabled")
         parser.add_argument("--report", type=Path, help="Write the proposed changes and conflicts as JSON")
         parser.add_argument("--decisions", type=Path, help="JSON choices for files the owner changed")
+        parser.add_argument("--accept-failures", action="store_true",
+                            help="Update although checks already fail in the project. New failures still stop it")
     if not update:
         parser.add_argument("--profile", choices=["personal", "shareable"])
         parser.add_argument("--engine", help="Engine name, generic, or unity for the optional adapter")
@@ -180,6 +194,9 @@ def main(update=False, archive=None):
         parser.error("Downgrades require a separate migration")
     if prior and not update and prior["version"] != VERSION:
         parser.error("Run update.py first")
+    if update:
+        check_source(root, prior)
+        guard(root)
     if not prior and not getattr(args, "engine", None):
         args.engine = (input(say("Engine [generic] ", "Рушій [generic] ", "Движок [generic] ")).strip() if args.guided else "") or "generic"
     engine = prior.get("engine") or args.engine
@@ -304,7 +321,8 @@ def main(update=False, archive=None):
     propose(state, encode(dict(version=VERSION, managed=hashes, engine=engine, hooks=hooks, kept=sorted(kept))))
     if update and args.report:
         args.report.write_bytes(encode(dict(version=VERSION, conflicts=asked, kept=sorted(kept), changes=[
-            dict(name=p.relative_to(root).as_posix(), before=digest(b), after=digest(c)) for p,(b,c) in changes.items()])))
+            dict(name=p.relative_to(root).as_posix(), before=digest(b), after=digest(c),
+                 mode=None if b is None else p.stat().st_mode & 0o7777) for p,(b,c) in changes.items()])))
         if not args.apply:
             return
     if conflicts:
@@ -314,7 +332,9 @@ def main(update=False, archive=None):
             _, absent = missing_events(read(codex), expected)
             if absent:
                 print("WARNING: Still missing Codex hooks:", ", ".join(absent))
-                if repair or CODEX in files:
+                # An owner who uses only Claude Code may have deleted this file and chosen to leave it out.
+                left_out = CODEX in kept and read(codex) is None
+                if repair or (CODEX in files and not left_out):
                     raise ValueError("Codex hook verification failed")
             else:
                 print("Verified Codex hook commands:", ", ".join(expected))
@@ -328,6 +348,11 @@ def main(update=False, archive=None):
                   "Це попередній перегляд. Після перевірки повторіть команду з --apply.",
                   "Это предварительный просмотр. После проверки повторите команду с --apply."))
         return
+    if install:
+        install(root, local, prior["version"], VERSION, sorted(files), {p.relative_to(root).as_posix(): c for p, c in changes.items()},
+                args.accept_failures, verify_hooks)
+        print(len(changes), "files updated and checked. Review git status. No commit or push performed.")
+        return True
     if engine == "unity" and root.is_dir():
         sys.path.insert(0, str(KIT / "Tools"))
         import workflow
@@ -353,6 +378,8 @@ def main(update=False, archive=None):
     return True
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     try:
         main()
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:

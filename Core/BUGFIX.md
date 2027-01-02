@@ -12,6 +12,8 @@ Set the native type where available. Use Bug for unexpected behavior, Feature fo
 
 An open issue without `Active` is queued. Add `Active` while someone is implementing or verifying it. Remove the label when work pauses or the issue closes. Close a resolved bug with the fix, commit or version and the outcome of the original check. Where the owner requires playtest acceptance, keep it open until they confirm. Record which checklist marks the owner accepts as confirmation.
 
+When the owner asks Codex or Claude Code to fix a bug tracked in a GitHub issue, that request authorizes closing that issue once the fix is verified. Repeat the original check, record the fix and the result in the issue, then close it without asking again. Keep it open if the check fails, a required playtest is pending or the owner asks to leave it open.
+
 Give each playtest a checklist with the build, actions, criteria and links to the bugs. Record the owner's results there. For checks deferred until a device or another player is available, leave the bug open, link the checklist and continue other approved work. Milestone approval remains a separate owner decision.
 
 For a coding handoff, record the baseline, approved scope, open decisions and acceptance checks in the issue. Link verification and commits back to it. When assistants have separate authorized accounts, use the writing assistant's identity and preserve its byline on edits.

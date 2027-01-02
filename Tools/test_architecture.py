@@ -1,9 +1,11 @@
 """Exercise the quality gate on temporary source and Git indexes."""
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import architecture
 from pathlib import Path
 
@@ -23,12 +25,150 @@ class CycleTests(unittest.TestCase):
         self.assertTrue(architecture.eligible(Path("src/menu.ts")))
 
 
+class DiscoveryTests(unittest.TestCase):
+    """Synthetic editor folders. These run on machines without Unity."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name).resolve()
+        project = self.home / "project"
+        project.mkdir()
+        self.addCleanup(os.chdir, Path.cwd())
+        os.chdir(project)
+        patch = mock.patch.dict(os.environ)
+        patch.start()
+        self.addCleanup(patch.stop)
+        os.environ.pop("UNITY_SCRIPTING", None)
+        # Look only in the temporary home, never in editors installed on this machine.
+        hub = mock.patch.object(architecture, "editor_roots", create=True,
+                                return_value=[self.home / "Editor"])
+        hub.start()
+        self.addCleanup(hub.stop)
+
+    def pin(self, version):
+        path = Path("ProjectSettings/ProjectVersion.txt")
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(f"m_EditorVersion: {version}\n")
+
+    def editor(self, version, folder="Unity.app/Contents/Resources/Scripting"):
+        path = self.home / "Editor" / version / folder
+        path.mkdir(parents=True)
+        return path
+
+    def write(self, path, text=""):
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_text(text)
+
+    def roslyn(self, folder, runtime):
+        for name in ("csc.dll", "Microsoft.CodeAnalysis.dll", "Microsoft.CodeAnalysis.CSharp.dll"):
+            self.write(folder / name)
+        config = {"runtimeOptions": {"framework": {"name": "Microsoft.NETCore.App", "version": runtime}}}
+        self.write(folder / "csc.runtimeconfig.json", json.dumps(config))
+
+    def host(self, folder, *runtimes):
+        self.write(folder / ("dotnet.exe" if os.name == "nt" else "dotnet"))
+        for runtime in runtimes:
+            self.write(folder / "shared/Microsoft.NETCore.App" / runtime / "System.Runtime.dll")
+
+    def legacy(self, folder):
+        self.host(folder / "NetCoreRuntime", "6.0.21")
+        self.roslyn(folder / "DotNetSdkRoslyn", "6.0.21")
+
+    def modern(self, folder, *sdks):
+        self.host(folder / "DotNetSdk", "10.0.11")
+        for sdk in sdks:
+            self.roslyn(folder / "DotNetSdk/sdk" / sdk / "Roslyn/bincore", "10.0.11")
+
+    def test_legacy_layout(self):
+        self.pin("6000.3.1f1")
+        folder = self.editor("6000.3.1f1")
+        self.legacy(folder)
+        self.assertEqual(architecture.scripting(), folder)
+        dotnet, roslyn, framework = architecture.toolchain(folder)
+        self.assertEqual(dotnet.parent, folder / "NetCoreRuntime")
+        self.assertEqual(roslyn, folder / "DotNetSdkRoslyn")
+        self.assertEqual(framework.name, "6.0.21")
+
+    def test_sdk_layout_on_each_platform(self):
+        for version, place in (("6000.7.1f1", "Unity.app/Contents/Resources/Scripting"),
+                               ("6000.7.2f1", "Editor/Data/Resources/Scripting")):
+            with self.subTest(place):
+                self.pin(version)
+                folder = self.editor(version, place)
+                self.modern(folder, "10.0.303")
+                self.assertEqual(architecture.scripting(), folder)
+                dotnet, roslyn, framework = architecture.toolchain(folder)
+                self.assertEqual(dotnet.parent, folder / "DotNetSdk")
+                self.assertEqual(roslyn, folder / "DotNetSdk/sdk/10.0.303/Roslyn/bincore")
+                self.assertEqual(framework, folder / "DotNetSdk/shared/Microsoft.NETCore.App/10.0.11")
+
+    def test_newest_complete_sdk_wins(self):
+        folder = self.editor("6000.7.1f1")
+        self.modern(folder, "10.0.99", "10.0.303", "10.0.303-rc.1", "9.0.400", "notes")
+        self.assertEqual(architecture.toolchain(folder)[1].parents[1].name, "10.0.303")
+        (folder / "DotNetSdk/sdk/10.0.303/Roslyn/bincore/csc.dll").unlink()
+        self.assertEqual(architecture.toolchain(folder)[1].parents[1].name, "10.0.303-rc.1")
+
+    def test_runtime_matches_the_compiler(self):
+        folder = self.editor("6000.7.1f1")
+        self.modern(folder, "10.0.303")
+        self.host(folder / "DotNetSdk", "9.0.90", "10.0.2", "10.0.12", "11.0.1")
+        self.assertEqual(architecture.toolchain(folder)[2].name, "10.0.12")
+
+    def test_runtime_older_than_the_compiler_is_reported(self):
+        folder = self.editor("6000.7.1f1")
+        self.host(folder / "DotNetSdk", "9.0.90")
+        self.roslyn(folder / "DotNetSdk/sdk/10.0.303/Roslyn/bincore", "10.0.11")
+        with self.assertRaisesRegex(ValueError, "10.0.11"):
+            architecture.toolchain(folder)
+
+    def test_override_wins_and_is_never_replaced(self):
+        self.pin("6000.7.1f1")
+        self.modern(self.editor("6000.7.1f1"), "10.0.303")
+        for layout in (self.legacy, lambda path: self.modern(path, "10.0.100")):
+            custom = Path(tempfile.mkdtemp(dir=self.home))
+            layout(custom)
+            os.environ["UNITY_SCRIPTING"] = str(custom)
+            self.assertEqual(architecture.scripting(), custom)
+            self.assertTrue(architecture.toolchain(custom)[1].is_relative_to(custom))
+        os.environ["UNITY_SCRIPTING"] = str(self.home / "empty")
+        with self.assertRaisesRegex(ValueError, "empty"):
+            architecture.toolchain(architecture.scripting())
+
+    def test_each_missing_component_is_named(self):
+        self.pin("6000.7.1f1")
+        folder = self.editor("6000.7.1f1")
+        self.modern(folder, "10.0.303")
+        # A complete neighbour must not be borrowed for a project pinned to another version.
+        self.legacy(self.editor("6000.3.1f1"))
+        sdk = folder / "DotNetSdk/sdk/10.0.303/Roslyn/bincore"
+        for path in (architecture.toolchain(folder)[0], *sorted(sdk.iterdir()),
+                     folder / "DotNetSdk/shared/Microsoft.NETCore.App/10.0.11/System.Runtime.dll"):
+            with self.subTest(path.name):
+                hidden = path.with_name("hidden")
+                path.rename(hidden)
+                expected = "runtime" if path.name == "System.Runtime.dll" else path.name
+                with self.assertRaisesRegex(ValueError, expected) as caught:
+                    architecture.scripting()
+                self.assertNotIsInstance(caught.exception, architecture.NoEditor)
+                hidden.rename(path)
+        self.assertEqual(architecture.scripting(), folder)
+
+    def test_absent_editor_is_not_an_incomplete_one(self):
+        self.pin("6000.7.1f1")
+        self.legacy(self.editor("6000.3.1f1"))
+        with self.assertRaisesRegex(architecture.NoEditor, "6000.7.1f1"):
+            architecture.scripting()
+
+
 class ArchitectureTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # An installed editor this tool cannot use is a failure. Only a missing one is a skip.
         try:
             architecture.scripting()
-        except ValueError as error:
+        except architecture.NoEditor as error:
             raise unittest.SkipTest(str(error))
 
     def setUp(self):

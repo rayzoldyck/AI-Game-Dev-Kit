@@ -18,7 +18,7 @@ import urllib.error
 import urllib.request
 import zipfile
 sys.dont_write_bytecode = True
-from project import ROOT, DATA, git_path, local, read, settings
+from project import ROOT, DATA, git_path, local, read, settings, unfinished
 
 REPO = "rayzoldyck/AI-Game-Dev-Kit"
 STATE = ROOT / ".gamekit/managed.json"
@@ -50,12 +50,26 @@ def content(name):
     path = target(name)
     return path.read_bytes() if path.exists() else None
 
-def save(path, data):
+def beside(path, data):
+    """Write the new content next to the file, with the same group and permissions. The file itself stays as it is."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
         tmp.write(data)
-    os.chmod(tmp.name, path.stat().st_mode & 0o777 if path.exists() else 0o755 if path.suffix == ".py" else 0o644)
-    os.replace(tmp.name, path)
+    made, old = Path(tmp.name), path.stat() if path.exists() else None
+    try:
+        if old and made.stat().st_gid != old.st_gid:
+            with contextlib.suppress(OSError):
+                os.chown(made, -1, old.st_gid)  # Before the permissions, because this clears special bits.
+            if made.stat().st_gid != old.st_gid:
+                raise ValueError(f"Your account or the disk cannot keep the group {old.st_gid} of {path.name}, so it was not replaced")
+        made.chmod(old.st_mode & 0o7777 if old else 0o755 if path.suffix == ".py" else 0o644)
+    except BaseException:
+        made.unlink()
+        raise
+    return made
+
+def save(path, data):
+    os.replace(beside(path, data), path)
 
 def save_json(path, value):
     save(path, (json.dumps(value, indent=2, sort_keys=True) + "\n").encode())
@@ -134,6 +148,7 @@ def kit_update(folder, *args):
                             env=env, capture_output=True, text=True, encoding="utf-8")
     if result.returncode:
         raise ValueError(result.stderr.strip() or "The update stopped")
+    return result.stdout
 
 def show(before, after, old, new):
     print("".join(line if line.endswith("\n") else line + "\n" for line in difflib.unified_diff(
@@ -289,7 +304,14 @@ def backup(kind, version, changes):
     save_json(folder / "index.json", dict(kind=kind, version=version, changes=changes))
     return folder
 
-def apply():
+def reviewed(report, final):
+    """The installed changes must be the previewed ones. Only files the owner decided about may differ."""
+    asked = {item["name"] for item in report["conflicts"]} | {".gamekit/managed.json"}
+    shown, now = ({c["name"]: (c["before"], c["after"]) for c in r["changes"] if c["name"] not in asked} for r in (report, final))
+    if final["conflicts"] or shown != now:
+        raise ValueError("Files changed after the preview. Preview again.")
+
+def apply(accept):
     state = installed()
     folder, report, decisions = current()
     if sys.stdin.isatty():
@@ -301,35 +323,71 @@ def apply():
     save_json(folder / "decisions.json", decisions)
     kit_update(folder, "--decisions", folder / "decisions.json", "--report", folder / "final.json")
     final = read(folder / "final.json")
-    if final["conflicts"]:
-        raise ValueError("Files changed after the preview. Preview again.")
-    saved = backup("update", state["version"], final["changes"])
-    kit_update(folder, "--decisions", folder / "decisions.json", "--apply")
-    print(f"Updated {state['version']} -> {final['version']}. Old files are saved in {saved}")
+    reviewed(report, final)
+    # The new release tests itself in a copy, saves the old files, writes, checks and goes back if anything fails.
+    extra = ["--accept-failures"] if accept else []
+    done = kit_update(folder, "--decisions", folder / "decisions.json", "--apply", *extra)
+    print(f"Updated {state['version']} -> {final['version']}")
+    print("\n".join(line for line in done.splitlines() if line.startswith(("Old files", "Known failures"))))
     CURRENT.unlink()
     shutil.rmtree(folder)
-    for args in (["Tools/workflow.py", "check"], ["-m", "unittest", "discover", "-s", "Tools"]):
-        result = subprocess.run([sys.executable, "-B", *args], cwd=ROOT, capture_output=True, text=True, errors="replace")
-        if result.returncode:
-            print(result.stdout[-2000:], result.stderr[-2000:])
-            raise ValueError("The new version is installed, but its check failed. Run undo to return to the old one.")
     print("Checks passed. No commit or push performed. Review git status, or run undo to go back.")
+
+def go_back(folder, *args):
+    """Each backup carries its own recovery program, so a broken tool here cannot break it."""
+    if settings().get("engine") == "unity":
+        from workflow import closed
+        closed()
+    if subprocess.run([sys.executable, "-B", str(folder / "recover.py"), *args]).returncode:
+        raise ValueError("See the message above. Your files and their backup are still there.")
+
+def paired(options):
+    """Bind every choice to its own file, in the order typed. An unclear order is refused, never guessed."""
+    kinds = "".join("f" if option == "--file" else "k" for option, _ in options)
+    values = [value for _, value in options]
+    if re.fullmatch("(fk)+|(kf)+", kinds):
+        pairs = [tuple(values[at:at + 2] if kinds[0] == "f" else values[at:at + 2][::-1]) for at in range(0, len(values), 2)]
+    elif not kinds:
+        pairs = []
+    else:
+        raise ValueError("Nothing was changed. Every named file needs its own choice. Write one --keep after each --file, for example: "
+                         "--file AUDIT.md --keep mine --file Tools/run.py --keep new")
+    if len(set(pairs)) != len({name for name, _ in pairs}):
+        raise ValueError("Nothing was changed. One file has two different choices")
+    return dict(pairs)
+
+def recover(options):
+    choices = paired(options)
+    if "combined" in choices.values():
+        raise ValueError("Nothing was changed. Use --keep mine to leave a changed file, or --keep new to save a copy and put the old file back")
+    folder = next(unfinished(), None)
+    if folder is None:
+        print("No unfinished update")
+        return
+    go_back(folder, *(part for name, choice in choices.items() for part in ("--replace" if choice == "new" else "--keep", name)))
 
 def undo():
     folders = [p for p in sorted(BACKUPS.glob("*/index.json"), reverse=True) if not read(p).get("undone")]
     if not folders:
         raise ValueError("No update to undo")
     index = read(folders[0])
+    if (folders[0].parent / "recover.py").is_file():
+        go_back(folders[0].parent, "--undo")
+        return
     changed = [c["name"] for c in index["changes"] if digest(content(c["name"])) not in (c["before"], c["after"])]
     if changed:
         raise ValueError("Nothing was changed. You edited these files after the update: " + ", ".join(changed))
     with writing():
-        for change in index["changes"]:
-            path = target(change["name"])
-            if change["before"] is None:
-                path.unlink(missing_ok=True)
-            else:
-                save(path, (folders[0].parent / "files" / change["name"]).read_bytes())
+        ready = {}
+        try:  # Prepare every file first, so one that cannot keep its group stops the undo before anything changes.
+            for change in index["changes"]:
+                path, saved = target(change["name"]), folders[0].parent / "files" / change["name"]
+                ready[path] = None if change["before"] is None else beside(path, saved.read_bytes())
+            for path, made in ready.items():
+                os.replace(made, path) if made else path.unlink(missing_ok=True)
+        finally:
+            for made in filter(None, ready.values()):
+                made.unlink(missing_ok=True)
     save_json(folders[0], dict(index, undone=True))
     print("Back on", index["version"])
 
@@ -378,16 +436,32 @@ def remove(confirm):
                 folder.rmdir()
     print("Removed the kit. Copies are in", saved)
 
+class Ordered(argparse.Action):
+    """Remember --file and --keep in the order typed, so a choice stays with its file."""
+
+    def __call__(self, parser, args, value, option=None):
+        args.options = [*args.options, ("--" + self.dest, value)]
+
 def main():
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(errors="replace")
+        stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["check", "preview", "choose", "apply", "undo", "leave", "rejoin", "remove"])
+    parser.add_argument("action", choices=["check", "preview", "choose", "apply", "undo", "recover", "leave", "rejoin", "remove"])
     parser.add_argument("--zip", type=Path, help="Preview a release ZIP you downloaded yourself")
-    parser.add_argument("--file", help="File to decide about")
-    parser.add_argument("--keep", choices=CHOICES, help="Keep yours, take the new one, or use the combined version")
+    parser.add_argument("--file", help="File to decide about. Repeat it with its own --keep during recover", action=Ordered)
+    parser.add_argument("--keep", choices=CHOICES, action=Ordered,
+                        help="For choose: your version, the new one or the combined one. For recover: mine leaves the file as it is now, "
+                             "new saves a copy of it and puts the old file back")
     parser.add_argument("--confirm", help="Code printed by remove")
+    parser.add_argument("--accept-failures", action="store_true",
+                        help="Apply although checks already fail in your project. New failures still stop it")
+    parser.set_defaults(options=[])
     args = parser.parse_args()
+    if args.action == "recover":
+        return recover(args.options)
+    half = next(unfinished(), None)
+    if half:
+        raise ValueError(f"A kit update stopped halfway. Its backup folder is {half}\nRun recover first.")
     if args.action == "check":
         version, newest = installed()["version"], latest()
         print("Installed", version, "| newest", newest, "|",
@@ -395,11 +469,15 @@ def main():
     elif args.action == "preview":
         preview(args.zip)
     elif args.action == "choose":
-        choose(args.file, args.keep)
+        if sorted(option for option, _ in args.options) != ["--file", "--keep"]:
+            raise ValueError("Nothing was recorded. Choose one file at a time: choose --file NAME --keep mine|new|combined")
+        choose(dict(args.options)["--file"], dict(args.options)["--keep"])
     elif args.action == "remove":
         remove(args.confirm)
+    elif args.action == "apply":
+        apply(args.accept_failures)
     else:
-        {"apply": apply, "undo": undo, "leave": leave, "rejoin": rejoin}[args.action]()
+        {"undo": undo, "leave": leave, "rejoin": rejoin}[args.action]()
 
 if __name__ == "__main__":
     try:

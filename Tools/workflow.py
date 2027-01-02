@@ -11,10 +11,10 @@ import sys
 import time
 from pathlib import Path
 sys.dont_write_bytecode = True
-from project import ROOT, DATA, git_path, local, settings
+from project import ROOT, DATA, git_path, local, settings, unfinished
 
 def git(*args):
-    return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True).strip()
+    return subprocess.check_output(["git", "--no-optional-locks", "-C", str(ROOT), *args], text=True, encoding="utf-8", errors="replace").strip()
 
 def status():
     return git("status", "--short", "--branch", "--untracked-files=all") + "\n" + git("status", "--porcelain=v2", "--branch", "-uno").splitlines()[0]
@@ -37,7 +37,7 @@ def lock():
     return git_path("--git-common-dir") / "gamekit-writer"
 
 def owner():
-    return (lock() / "owner").read_text()
+    return (lock() / "owner").read_text(encoding="utf-8", errors="replace")
 
 def require_owner(session):
     if not session or not lock().is_dir() or owner().splitlines()[0] != session:
@@ -59,12 +59,27 @@ def fingerprint():
                         digest.update(block)
     return digest.hexdigest()
 
+def configuration():
+    """Read gamekit.json, or name the file that needs repair."""
+    try:
+        config = settings()
+    except (OSError, ValueError):
+        config = None
+    if not isinstance(config, dict):
+        raise ValueError("gamekit.json cannot be read. Repair it as a JSON object")
+    return config
+
+def engine(config):
+    if not isinstance(config.get("engine"), str):
+        raise ValueError("gamekit.json names no engine")
+    return config["engine"]
+
 def handover(result):
     print(status())
-    print((ROOT / "STATUS.md").read_text().strip())
+    print((ROOT / "STATUS.md").read_text(encoding="utf-8-sig", errors="replace").strip())
     if result:
-        data = json.loads(result.read_text())
-        if data.get("status") != "passed" or data.get("fingerprint") != fingerprint():
+        data = json.loads(result.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or data.get("status") != "passed" or data.get("fingerprint") != fingerprint():
             raise ValueError("Missing, failed or stale test evidence")
         if data.get("platform") not in ("EditMode", "PlayMode"):
             raise ValueError("Use a test result manifest for handover")
@@ -97,9 +112,12 @@ def main():
     elif args.action in ("check", "acquire"):
         before = status()
         print(before)
+        half = next(unfinished(), None)
         if lock().exists():
             raise ValueError("Writer active: " + owner())
-        if settings()["engine"] == "unity":
+        if half:
+            raise ValueError(f"A kit update stopped halfway. Its backup folder is {half}\nRun Tools/update_kit.py recover first.")
+        if engine(configuration()) == "unity":
             closed()
         prefs = local()
         print("Profile", prefs.get("profile", "shareable"), "tracking", prefs.get("tracking", False),
@@ -108,17 +126,17 @@ def main():
             if not args.task or not re.fullmatch(r"[A-Za-z0-9_.-]+", args.session or ""):
                 parser.error("Supply --session ID --task 'task and paths'")
             lock().mkdir()
-            (lock() / "owner").write_text(args.session + "\n" + args.task + "\n" + before + "\n")
+            (lock() / "owner").write_text(args.session + "\n" + args.task + "\n" + before + "\n", encoding="utf-8")
             if status() != before:
                 raise ValueError("Git changed. Inspect and release your lock.")
             print("Reserved", args.session)
     elif args.action == "run":
         require_owner(args.session)
-        config = settings()
+        config = configuration()
         argv = config.get("commands", {}).get(args.job)
         if not isinstance(argv, list) or not argv or not all(isinstance(arg, str) for arg in argv):
             parser.error("Choose a configured command array with --job")
-        if config["engine"] == "unity":
+        if engine(config) == "unity":
             closed()
         print(status())
         from run import run
@@ -133,8 +151,8 @@ def main():
     elif args.action == "review":
         require_owner(args.session)
         before = status()
-        config = settings()
-        if config["engine"] == "unity":
+        config = configuration()
+        if engine(config) == "unity":
             closed()
         for flags in ([], ["--cached"]):
             subprocess.run(["git", "diff", *flags, "--check"], cwd=ROOT, check=True)
@@ -154,8 +172,8 @@ def main():
         if not vault:
             parser.error("Configure a dedicated Obsidian project folder with --notes")
         dest = Path(vault) / time.strftime("Status-%Y%m%d-%H%M%S.md")
-        with dest.open("x") as handle:
-            handle.write("---\ntags: [work/docs]\n---\n" + (ROOT / "STATUS.md").read_text())
+        with dest.open("x", encoding="utf-8") as handle:
+            handle.write("---\ntags: [work/docs]\n---\n" + (ROOT / "STATUS.md").read_text(encoding="utf-8"))
         print(dest)
     else:
         for root in [ROOT / "Build", DATA / "unity"]:
@@ -167,8 +185,18 @@ def main():
                         print(size, "bytes", p)
         print("Inventory only. Confirm recoverability and ask ARE YOU SURE? before any deletion.")
 
+def explain(error):
+    """Name a file the way the project does. A full path may show a private folder."""
+    if not isinstance(error, OSError) or not error.filename:
+        return str(error)
+    path = Path(os.fsdecode(error.filename))
+    name = path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.name
+    return f"{name}: {error.strerror}"
+
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     try:
         main()
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
-        sys.exit(str(exc))
+        sys.exit(explain(exc))

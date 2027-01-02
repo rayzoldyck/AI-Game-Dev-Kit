@@ -66,6 +66,9 @@ def extract(argv):
     for i in sorted(selected):
         print(f"{i+1}: {lines[i]}")
 
+def document(path):
+    return path.read_text(encoding="utf-8-sig")
+
 def main():
     if sys.argv[1:2] == ["extract"]:
         return extract(sys.argv[2:])
@@ -85,7 +88,7 @@ def main():
     print("Read shared rules once: AGENTS.md, CLAUDE.md, PROJECT.md, STATUS.md")
     print("Additional rules:", ", ".join(name + ".md" for name in dict.fromkeys(required[args.task] + args.rules) if (PROJECT / (name + ".md")).is_file()))
     if args.task in ("milestone", "audit"):
-        text = (PROJECT / "MILESTONES.md").read_text()
+        text = document(PROJECT / "MILESTONES.md")
         # Bound the section at the next milestone or part.
         match = list(re.finditer(r"^### M\d+\..*: CURRENT$", text, re.M))
         if len(match) != 1:
@@ -97,7 +100,7 @@ def main():
         section = text[start:end].strip()
         print("\nMILESTONES.md\n" + section)
     if args.decision:
-        decisions = (PROJECT / "DECISIONS.md").read_text()
+        decisions = document(PROJECT / "DECISIONS.md")
         lines = decisions.splitlines()
         for name in args.decision:
             try:
@@ -107,4 +110,6 @@ def main():
             print("\nDECISIONS.md\n" + "\n".join(lines[selection.start:selection.stop]).rstrip())
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     main()

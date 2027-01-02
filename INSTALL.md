@@ -88,7 +88,7 @@ Review the diff. If you approve it, run:
 python3 -B update.py "../My Game" --apply
 ```
 
-Repeat the verification steps from the game folder. Updates preserve project records and local preferences. Files you changed stay as they are when the kit has no new version of them. If a changed or missing file blocks the upgrade, review it with your assistant and put project-specific instructions in `PROJECT.md` before retrying.
+Repeat the verification steps from the game folder. Updates preserve project records and local preferences. Files you changed stay as they are when the kit has no new version of them. If a changed or missing file blocks the upgrade, review it with your assistant and put project-specific instructions in `PROJECT.md` before retrying. If the update was cut off, follow [these steps](Tools/README.md#if-an-update-was-cut-off).
 
 ### Repair missing Codex events
 

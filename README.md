@@ -48,7 +48,7 @@ When a task is finished and the next one can be done from the project files alon
 
 ## Update, leave or remove the kit
 
-Say **"update the kit"** to your assistant. It shows what is new, asks about every kit file you changed, and installs after your GO. You can undo an update, stop updates and keep all rules and tools, or remove the kit. See [Update or leave the kit](Tools/README.md#update-or-leave-the-kit). Versions before 1.7.0 need [one manual update](INSTALL.md#change-preferences-or-upgrade-later) first.
+Ask your assistant to **“update my devkit”** or **“update the kit”**. It shows the changelog in your preferred language, including any versions you skipped. You decide how to handle each customized file before you give GO. You can undo an update, stop updates and keep all rules and tools, or remove the kit. See [Update or leave the kit](Tools/README.md#update-or-leave-the-kit). Versions before 1.7.0 need [one manual update](INSTALL.md#change-preferences-or-upgrade-later) first.
 
 ## License
 

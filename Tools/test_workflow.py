@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Exercise the shared runner and context selector without opening Unity."""
+"""Exercise the shared runner, context selector and workflow commands without opening Unity."""
 import io
+import json
 import shlex
 import subprocess
 import sys
@@ -63,6 +64,68 @@ class WorkflowTests(unittest.TestCase):
                     context.extract([str(source)] + args)
             with self.assertRaises(SystemExit):
                 context.extract([__file__, "--lines", "1:1"])
+
+    def command(self, *args):
+        """Run one workflow action inside the temporary folder and return what it prints."""
+        output = io.StringIO()
+        with patch.object(workflow, "ROOT", self.root), patch.object(workflow, "lock", return_value=self.root / "lock"), \
+                patch.object(sys, "argv", ["workflow.py", *args]), redirect_stdout(output):
+            workflow.main()
+        return output.getvalue()
+
+    def test_no_work_starts_under_a_lock_of_someone_else(self):
+        """Later lock checks would also stop these actions, but only after their work was done."""
+        for owner in (None, "other\ntheir task\n", "s-2\ntheir task\n"):
+            if owner:
+                (self.root / "lock").mkdir(exist_ok=True)
+                (self.root / "lock/owner").write_text(owner)
+            for args in (["review"], ["run", "--job", "test"], ["notes"], ["release"]):
+                for session in ([], ["--session", "s"]):
+                    with self.subTest((owner, args, session)):
+                        work = [patch.object(workflow, name) for name in ("status", "git", "settings", "closed", "handover", "local", "subprocess")]
+                        calls = [item.start() for item in work]
+                        try:
+                            with self.assertRaisesRegex(ValueError, "Acquire the writer lock"):
+                                self.command(*args, *session)
+                        finally:
+                            patch.stopall()
+                        self.assertEqual([call.mock_calls for call in calls], [[]] * len(calls))
+            if owner:
+                self.assertEqual((self.root / "lock/owner").read_text(), owner)
+
+    def test_review_notices_a_lock_lost_during_the_work(self):
+        (self.root / "lock").mkdir()
+        (self.root / "lock/owner").write_text("s\n")
+        def lose(_):
+            (self.root / "lock/owner").write_text("other\n")
+        with patch.object(workflow, "status", return_value=""), patch.object(workflow, "git", return_value="none"), \
+                patch.object(workflow.subprocess, "run"), patch.object(workflow, "settings", return_value=dict(engine="generic")), \
+                patch.object(workflow, "handover", side_effect=lose) as handover, self.assertRaisesRegex(ValueError, "Acquire the writer lock"):
+            self.command("review", "--session", "s")
+        handover.assert_called_once()
+
+    def test_handover_shows_the_status_and_judges_nothing(self):
+        with patch.object(workflow, "status", return_value=""):
+            for text in ("M0 is current.\n\nNext action: Blocked by QA.", "Наступна дія: намалювати мапу.", ""):
+                (self.root / "STATUS.md").write_text(text, encoding="utf-8")
+                with self.subTest(text):
+                    self.assertEqual(self.command("handover").strip(), text)
+            (self.root / "STATUS.md").unlink()
+            with self.assertRaises(OSError):
+                self.command("handover")
+
+    def test_damaged_settings_and_paths_are_named_without_private_folders(self):
+        for text in ("{", "[]", '{"engine": 5}', "{}"):
+            (self.root / "gamekit.json").write_text(text)
+            with self.subTest(text), patch.object(workflow, "settings", lambda: json.loads((self.root / "gamekit.json").read_text())), \
+                    self.assertRaisesRegex(ValueError, "^gamekit.json "):
+                workflow.engine(workflow.configuration())
+        with patch.object(workflow, "ROOT", self.root):
+            for name, shown in ((self.root / "docs/gone.md", "docs/gone.md: "), (self.root.parent / "gone.md", "gone.md: ")):
+                with self.assertRaises(OSError) as caught:
+                    name.read_text()
+                self.assertTrue(workflow.explain(caught.exception).startswith(shown))
+                self.assertNotIn(str(self.root.parent), workflow.explain(caught.exception))
 
     def launch(self, *jobs):
         args = ["run.py", "--parallel", "2"]
